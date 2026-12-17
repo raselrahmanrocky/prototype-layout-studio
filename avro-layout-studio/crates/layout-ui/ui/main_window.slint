@@ -166,21 +166,9 @@ export component MainWindow inherits Window {
                     HorizontalLayout {
                         spacing: 6px;
                         Button {
-                            text: (root.active-layer == 4 || root.active-layer == 5) ? "Link Layer: On" : "Link Layer";
-                            primary: root.active-layer == 4 || root.active-layer == 5;
-                            clicked => {
-                                root.set-layer((root.active-layer == 4 || root.active-layer == 5) ? 0 : 4);
-                            }
-                        }
-                        Button {
-                            text: "Viewer Mode";
-                            primary: !root.editor-mode;
-                            clicked => { root.editor-mode = false; }
-                        }
-                        Button {
-                            text: "Editor Mode";
+                            text: root.editor-mode ? "Editor Mode" : "Viewer Mode";
                             primary: root.editor-mode;
-                            clicked => { root.editor-mode = true; }
+                            clicked => { root.editor-mode = !root.editor-mode; }
                         }
                         ComboBox {
                             model: ["Theme: Auto", "Theme: Light", "Theme: Dark"];

@@ -466,47 +466,15 @@ export default function App() {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      const isLink = activeLayer === 'link_normal' || activeLayer === 'link_shift';
-                      const next: KeyLayer = isLink ? 'normal' : 'link_normal';
-                      setActiveLayer(next);
-                      setFocusedLayer(next);
-                    }}
-                    title="Toggle Link Key Layer"
-                    className={`rounded-md border px-3 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
-                      activeLayer === 'link_normal' || activeLayer === 'link_shift'
-                        ? 'border-amber-500 bg-amber-50 text-amber-800 dark:border-amber-400 dark:bg-amber-950/60 dark:text-amber-200'
-                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-800'
+                    onClick={() => setEditorMode((prev) => !prev)}
+                    className={`rounded-md border px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                      editorMode
+                        ? 'border-sky-600 bg-sky-600 text-white hover:bg-sky-700 dark:border-sky-500 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400'
+                        : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-800'
                     }`}
                   >
-                    {activeLayer === 'link_normal' || activeLayer === 'link_shift'
-                      ? 'Link Layer: On'
-                      : 'Link Layer'}
+                    {editorMode ? 'Editor Mode' : 'Viewer Mode'}
                   </button>
-                  <div className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-neutral-800">
-                    <button
-                      type="button"
-                      onClick={() => setEditorMode(false)}
-                      className={`rounded-md px-3 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
-                        !editorMode
-                          ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-900 dark:text-white'
-                          : 'text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:text-white'
-                      }`}
-                    >
-                      Viewer Mode
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditorMode(true)}
-                      className={`rounded-md px-3 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
-                        editorMode
-                          ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-900 dark:text-white'
-                          : 'text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:text-white'
-                      }`}
-                    >
-                      Editor Mode
-                    </button>
-                  </div>
 
                   <div className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-neutral-800">
                     {(
