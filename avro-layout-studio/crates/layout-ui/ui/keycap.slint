@@ -14,6 +14,7 @@ export struct KeycapData {
     is_pressed: bool,
     is_link_key: bool,
     is_altgr_active: bool,
+    is_shift_active: bool,
 }
 
 export component Keycap inherits TouchArea {
@@ -28,13 +29,16 @@ export component Keycap inherits TouchArea {
     property <bool> is-right-aligned-mod: data.code == "Backspace" || data.code == "Enter" || data.code == "ShiftRight" || data.code == "ControlRight";
     property <bool> is-left-aligned-mod: data.code == "Tab" || data.code == "CapsLock" || data.code == "ShiftLeft" || data.code == "ControlLeft";
     property <bool> is-altgr-key: data.code == "AltRight";
+    property <bool> is-shift-key: data.code == "ShiftLeft" || data.code == "ShiftRight";
+    property <bool> is-interactive-mod: is-altgr-key || is-shift-key;
+    property <bool> is-mod-toggled: (is-altgr-key && data.is_altgr_active) || (is-shift-key && data.is_shift_active);
 
     width: unit-width * data.width_units;
     height: key-height;
-    mouse-cursor: (!data.is_modifier || is-altgr-key) ? pointer : default;
+    mouse-cursor: (!data.is_modifier || is-interactive-mod) ? pointer : default;
 
     clicked => {
-        if (!data.is_modifier || is-altgr-key) {
+        if (!data.is_modifier || is-interactive-mod) {
             key-clicked(data.code);
         }
     }
@@ -47,12 +51,12 @@ export component Keycap inherits TouchArea {
         border-radius: 5px;
         border-width: 1px;
         border-color: data.is_pressed ? AppTheme.accent
-            : is-altgr-key ? (data.is_altgr_active ? AppTheme.accent : #b4b9f8)
+            : is-interactive-mod ? (is-mod-toggled ? #7c83f2 : #b4b9f8)
             : AppTheme.border-control;
         background: data.is_pressed ? AppTheme.bg-keycap-pressed
             : data.is_selected ? AppTheme.bg-keycap-selected
-            : (root.has-hover && (!data.is_modifier || is-altgr-key)) ? AppTheme.bg-keycap-hover
-            : is-altgr-key ? AppTheme.bg-keycap
+            : (root.has-hover && (!data.is_modifier || is-interactive-mod)) ? AppTheme.bg-keycap-hover
+            : is-interactive-mod ? (is-mod-toggled ? (AppTheme.is-dark ? #1e293b : #eef0ff) : AppTheme.bg-keycap)
             : data.is_modifier ? AppTheme.bg-keycap-modifier
             : AppTheme.bg-keycap;
 
@@ -72,19 +76,19 @@ export component Keycap inherits TouchArea {
                 font-family: "Kalpurush";
                 font-size: uniform-font-size;
                 font-weight: 400;
-                color: is-altgr-key ? AppTheme.accent : AppTheme.text-primary;
+                color: is-interactive-mod ? AppTheme.accent : AppTheme.text-primary;
                 horizontal-alignment: is-left-aligned-mod ? left : is-right-aligned-mod ? right : center;
                 vertical-alignment: center;
                 overflow: elide;
             }
 
-            if is-altgr-key : Rectangle {
+            if is-interactive-mod : Rectangle {
                 x: parent.width - 10px;
                 y: 5px;
                 width: 6px;
                 height: 6px;
                 border-radius: 3px;
-                background: data.is_altgr_active ? AppTheme.accent : #c7cbf7;
+                background: is-mod-toggled ? AppTheme.accent : #c7cbf7;
             }
         }
 
@@ -95,7 +99,6 @@ export component Keycap inherits TouchArea {
             height: parent.height;
             background: transparent;
 
-            // Top-left US label (same uniform font size)
             Text {
                 x: 6px;
                 y: 4px;
@@ -106,7 +109,6 @@ export component Keycap inherits TouchArea {
                 color: AppTheme.text-primary;
             }
 
-            // Bottom-left US label when punctuation/number differs from shift (same uniform font size)
             if data.label_shift != data.label_normal : Text {
                 x: 6px;
                 y: parent.height - (compact ? 17px : 21px);
@@ -117,7 +119,6 @@ export component Keycap inherits TouchArea {
                 color: AppTheme.text-primary;
             }
 
-            // Top-right Shift Bengali glyph (same uniform font size)
             if data.hint_shift != "" : Text {
                 x: parent.width - 30px;
                 y: 4px;
@@ -130,7 +131,6 @@ export component Keycap inherits TouchArea {
                 horizontal-alignment: right;
             }
 
-            // Bottom-right Normal / Active Layer Bengali glyph (same uniform font size)
             Text {
                 x: parent.width - 30px;
                 y: parent.height - (compact ? 17px : 21px);

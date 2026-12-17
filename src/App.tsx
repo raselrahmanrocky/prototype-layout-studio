@@ -284,7 +284,37 @@ export default function App() {
 
   const handleKeyClick = (code: string) => {
     if (code === 'AltRight') {
-      handleToggleAltGr();
+      setActiveLayer((prev) => {
+        const next: KeyLayer =
+          prev === 'altgr'
+            ? 'normal'
+            : prev === 'shift_altgr'
+              ? 'shift'
+              : prev === 'shift' || prev === 'link_shift'
+                ? 'shift_altgr'
+                : 'altgr';
+        setFocusedLayer(next);
+        return next;
+      });
+      return;
+    }
+    if (code === 'ShiftLeft' || code === 'ShiftRight') {
+      setActiveLayer((prev) => {
+        const next: KeyLayer =
+          prev === 'normal'
+            ? 'shift'
+            : prev === 'shift'
+              ? 'normal'
+              : prev === 'altgr'
+                ? 'shift_altgr'
+                : prev === 'shift_altgr'
+                  ? 'altgr'
+                  : prev === 'link_normal'
+                    ? 'link_shift'
+                    : 'link_normal';
+        setFocusedLayer(next);
+        return next;
+      });
       return;
     }
     const def = findPhysicalKey(code);
@@ -436,17 +466,22 @@ export default function App() {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={handleToggleAltGr}
-                    title="Toggle Normal / AltGr Mode (Alt+G)"
+                    onClick={() => {
+                      const isLink = activeLayer === 'link_normal' || activeLayer === 'link_shift';
+                      const next: KeyLayer = isLink ? 'normal' : 'link_normal';
+                      setActiveLayer(next);
+                      setFocusedLayer(next);
+                    }}
+                    title="Toggle Link Key Layer"
                     className={`rounded-md border px-3 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
-                      activeLayer === 'altgr' || activeLayer === 'shift_altgr'
-                        ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-950/60 dark:text-indigo-200'
+                      activeLayer === 'link_normal' || activeLayer === 'link_shift'
+                        ? 'border-amber-500 bg-amber-50 text-amber-800 dark:border-amber-400 dark:bg-amber-950/60 dark:text-amber-200'
                         : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-800'
                     }`}
                   >
-                    {activeLayer === 'altgr' || activeLayer === 'shift_altgr'
-                      ? 'AltGr Mode'
-                      : 'Normal Mode'}
+                    {activeLayer === 'link_normal' || activeLayer === 'link_shift'
+                      ? 'Link Layer: On'
+                      : 'Link Layer'}
                   </button>
                   <div className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-neutral-800">
                     <button
@@ -498,28 +533,6 @@ export default function App() {
                     ))}
                   </div>
                 </div>
-              </div>
-
-              {/* Layer Switcher Row */}
-              <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-                {KEY_LAYERS.map((layer) => (
-                  <button
-                    key={layer.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveLayer(layer.id);
-                      setFocusedLayer(layer.id);
-                    }}
-                    className={`rounded-md border px-2 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
-                      activeLayer === layer.id
-                        ? 'border-sky-600 bg-sky-600 text-white dark:border-sky-500 dark:bg-sky-500 dark:text-slate-950'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-300 dark:hover:bg-neutral-800'
-                    }`}
-                  >
-                    <span className="sm:hidden">{layer.shortLabel}</span>
-                    <span className="hidden sm:inline">{layer.label}</span>
-                  </button>
-                ))}
               </div>
 
               {notice && (

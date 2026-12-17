@@ -166,9 +166,11 @@ export component MainWindow inherits Window {
                     HorizontalLayout {
                         spacing: 6px;
                         Button {
-                            text: (root.active-layer == 2 || root.active-layer == 3) ? "AltGr Mode" : "Normal Mode";
-                            primary: root.active-layer == 2 || root.active-layer == 3;
-                            clicked => { root.toggle-altgr(); }
+                            text: (root.active-layer == 4 || root.active-layer == 5) ? "Link Layer: On" : "Link Layer";
+                            primary: root.active-layer == 4 || root.active-layer == 5;
+                            clicked => {
+                                root.set-layer((root.active-layer == 4 || root.active-layer == 5) ? 0 : 4);
+                            }
                         }
                         Button {
                             text: "Viewer Mode";
@@ -185,17 +187,6 @@ export component MainWindow inherits Window {
                             current-index: AppTheme.theme-mode;
                             selected => { AppTheme.set-theme(self.current-index); }
                         }
-                    }
-                }
-
-                // Layer switcher strip
-                HorizontalLayout {
-                    spacing: 4px;
-                    for layer-name[idx] in ["Normal", "Shift", "AltGr", "Shift+AltGr", "Link+Normal", "Link+Shift"] : Button {
-                        text: layer-name;
-                        primary: root.active-layer == idx;
-                        horizontal-stretch: 1;
-                        clicked => { root.set-layer(idx); }
                     }
                 }
             }

@@ -77,6 +77,10 @@ fn build_row_model(state: &AppState, row_idx: usize) -> ModelRc<KeycapData> {
     let rows = all_rows();
     let row = rows[row_idx];
     let is_altgr = matches!(state.active_layer, KeyLayer::AltGr | KeyLayer::ShiftAltGr);
+    let is_shift = matches!(
+        state.active_layer,
+        KeyLayer::Shift | KeyLayer::ShiftAltGr | KeyLayer::LinkShift
+    );
 
     let items: Vec<KeycapData> = row
         .iter()
@@ -116,6 +120,7 @@ fn build_row_model(state: &AppState, row_idx: usize) -> ModelRc<KeycapData> {
                 is_pressed: state.pressed_keys.contains(k.code),
                 is_link_key: state.doc.behaviors.link_key == k.code,
                 is_altgr_active: k.code == "AltRight" && is_altgr,
+                is_shift_active: (k.code == "ShiftLeft" || k.code == "ShiftRight") && is_shift,
             }
         })
         .collect();
@@ -392,6 +397,15 @@ fn main() -> Result<(), slint::PlatformError> {
                     KeyLayer::ShiftAltGr => KeyLayer::Shift,
                     KeyLayer::Shift => KeyLayer::ShiftAltGr,
                     _ => KeyLayer::AltGr,
+                };
+            } else if code.as_str() == "ShiftLeft" || code.as_str() == "ShiftRight" {
+                s.active_layer = match s.active_layer {
+                    KeyLayer::Normal => KeyLayer::Shift,
+                    KeyLayer::Shift => KeyLayer::Normal,
+                    KeyLayer::AltGr => KeyLayer::ShiftAltGr,
+                    KeyLayer::ShiftAltGr => KeyLayer::AltGr,
+                    KeyLayer::LinkNormal => KeyLayer::LinkShift,
+                    KeyLayer::LinkShift => KeyLayer::LinkNormal,
                 };
             } else if find_key(code.as_str()).map(|k| !k.is_modifier).unwrap_or(false) {
                 s.selected_key = Some(code.to_string());

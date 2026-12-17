@@ -19,6 +19,8 @@ export const KeyboardGrid: React.FC<KeyboardGridProps> = ({
   onKeyClick,
 }) => {
   const isAltGrActive = activeLayer === 'altgr' || activeLayer === 'shift_altgr';
+  const isShiftActive =
+    activeLayer === 'shift' || activeLayer === 'shift_altgr' || activeLayer === 'link_shift';
 
   return (
     <div className="w-full overflow-x-auto rounded-[6px] border border-[#dcdcdc] bg-[#eeeeee] p-1.5 dark:border-neutral-800 dark:bg-neutral-950">
@@ -35,6 +37,7 @@ export const KeyboardGrid: React.FC<KeyboardGridProps> = ({
                 isPressed={pressedKeys.has(keyDef.code)}
                 isLinkKey={doc.behaviors.link_key === keyDef.code}
                 isAltGrActive={isAltGrActive}
+                isShiftActive={isShiftActive}
                 onSelect={onKeyClick}
               />
             ))}

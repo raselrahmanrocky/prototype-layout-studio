@@ -10,6 +10,7 @@ interface KeycapProps {
   isPressed: boolean;
   isLinkKey: boolean;
   isAltGrActive: boolean;
+  isShiftActive: boolean;
   onSelect: (code: string) => void;
 }
 
@@ -34,6 +35,7 @@ export const Keycap: React.FC<KeycapProps> = ({
   isSelected,
   isPressed,
   isAltGrActive,
+  isShiftActive,
   onSelect,
 }) => {
   const primaryRaw = mapping ? mapping[activeLayer] : '';
@@ -57,13 +59,17 @@ export const Keycap: React.FC<KeycapProps> = ({
 
   if (keyDef.isModifier) {
     const isAltGrKey = keyDef.code === 'AltRight';
+    const isShiftKey = keyDef.code === 'ShiftLeft' || keyDef.code === 'ShiftRight';
+    const isInteractiveMod = isAltGrKey || isShiftKey;
+    const isModToggled = (isAltGrKey && isAltGrActive) || (isShiftKey && isShiftActive);
+
     const alignClass = LEFT_ALIGNED_MODS.has(keyDef.code)
       ? 'justify-start pl-2.5'
       : RIGHT_ALIGNED_MODS.has(keyDef.code)
         ? 'justify-end pr-2.5'
         : 'justify-center';
 
-    if (!isAltGrKey) {
+    if (!isInteractiveMod) {
       return (
         <div
           style={flexStyle}
@@ -86,17 +92,17 @@ export const Keycap: React.FC<KeycapProps> = ({
         className={`relative flex h-11 sm:h-12 md:h-[54px] min-w-0 cursor-pointer items-center rounded-[5px] border shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors duration-100 select-none focus-visible:outline-2 focus-visible:outline-indigo-600 ${alignClass} ${uniformFont} ${
           isPressed
             ? 'border-sky-600 bg-sky-100 text-sky-900 dark:border-sky-400 dark:bg-sky-900/50 dark:text-sky-100'
-            : isAltGrActive
+            : isModToggled
               ? 'border-[#7c83f2] bg-[#eef0ff] text-[#1e1b84] hover:bg-[#d8fad8] dark:border-indigo-400 dark:bg-indigo-950/60 dark:text-indigo-200 dark:hover:bg-emerald-950/70'
               : 'border-[#b4b9f8] bg-white text-[#1e1b84] hover:bg-[#d8fad8] dark:border-indigo-500/70 dark:bg-neutral-900 dark:text-indigo-300 dark:hover:bg-emerald-950/70'
         }`}
-        title={keyDef.labelNormal}
+        title={isShiftKey ? 'Toggle Shift Layer' : 'Toggle AltGr Layer (Alt+G)'}
       >
         <span className="font-bengali truncate">{keyDef.labelNormal}</span>
         <span
           aria-hidden="true"
           className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ${
-            isAltGrActive
+            isModToggled
               ? 'bg-[#2546c7] dark:bg-indigo-400'
               : 'bg-[#c7cbf7] dark:bg-indigo-500/50'
           }`}
