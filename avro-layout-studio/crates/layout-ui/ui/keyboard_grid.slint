@@ -2,6 +2,7 @@ import { Keycap, KeycapData } from "keycap.slint";
 import { AppTheme } from "theme.slint";
 
 export component KeyboardGrid inherits Rectangle {
+    in property <int> active-layer: 0;
     in property <[KeycapData]> row0;
     in property <[KeycapData]> row1;
     in property <[KeycapData]> row2;
@@ -10,79 +11,146 @@ export component KeyboardGrid inherits Rectangle {
 
     callback key-clicked(string);
 
-    property <length> inner-width: max(self.width - 12px, 440px);
+    property <length> inner-width: max(self.width - 32px, 440px);
     property <length> unit-w: (inner-width - 13 * 3px) / 15.0;
     property <length> key-h: clamp(unit-w * 0.90, 38px, 56px);
     property <bool> is-compact: unit-w < 44px;
 
-    background: AppTheme.is-dark ? #1e1e20 : #eeeeee;
-    border-radius: 6px;
+    property <string> mode-label:
+        root.active-layer == 1 ? "Shift Mode" :
+        root.active-layer == 2 ? "AltGr Mode" :
+        root.active-layer == 3 ? "Shift + AltGr Mode" :
+        root.active-layer == 4 ? "Link + Normal Mode" :
+        root.active-layer == 5 ? "Link + Shift Mode" :
+        "Normal Mode";
+
+    property <color> mode-bg:
+        root.active-layer == 1 ? (AppTheme.is-dark ? #1e1b4b : #eef2ff) :
+        root.active-layer == 2 ? (AppTheme.is-dark ? #083344 : #ecfeff) :
+        root.active-layer == 3 ? (AppTheme.is-dark ? #2e1065 : #f5f3ff) :
+        (root.active-layer == 4 || root.active-layer == 5) ? (AppTheme.is-dark ? #451a03 : #fffbeb) :
+        (AppTheme.is-dark ? #0c4a6e : #eef6ff);
+
+    property <color> mode-border:
+        root.active-layer == 1 ? #818cf8 :
+        root.active-layer == 2 ? #22d3ee :
+        root.active-layer == 3 ? #a78bfa :
+        (root.active-layer == 4 || root.active-layer == 5) ? #fbbf24 :
+        #93c5fd;
+
+    property <color> mode-fg:
+        root.active-layer == 1 ? (AppTheme.is-dark ? #c7d2fe : #3730a3) :
+        root.active-layer == 2 ? (AppTheme.is-dark ? #a5f3fc : #0e7490) :
+        root.active-layer == 3 ? (AppTheme.is-dark ? #ddd6fe : #5b21b6) :
+        (root.active-layer == 4 || root.active-layer == 5) ? (AppTheme.is-dark ? #fde68a : #b45309) :
+        (AppTheme.is-dark ? #bae6fd : #1d4ed8);
+
+    background: AppTheme.bg-card;
+    border-radius: 10px;
     border-width: 1px;
     border-color: AppTheme.border-subtle;
-    min-height: key-h * 5 + 24px;
+    min-height: key-h * 5 + 72px;
 
     VerticalLayout {
-        padding: 6px;
-        spacing: 3px;
-        alignment: center;
+        padding: 10px;
+        spacing: 8px;
 
         HorizontalLayout {
-            spacing: 3px;
-            alignment: center;
-            for k in root.row0 : Keycap {
-                data: k;
-                unit-width: root.unit-w;
-                key-height: root.key-h;
-                compact: root.is-compact;
-                key-clicked(code) => { root.key-clicked(code); }
+            alignment: end;
+
+            Rectangle {
+                height: 24px;
+                min-width: mode-txt.preferred-width + 24px;
+                background: root.mode-bg;
+                border-radius: 12px;
+                border-width: 1px;
+                border-color: root.mode-border;
+
+                mode-txt := Text {
+                    x: 12px;
+                    y: 0px;
+                    height: parent.height;
+                    text: root.mode-label;
+                    font-family: "Kalpurush";
+                    font-size: 12px;
+                    font-weight: 700;
+                    color: root.mode-fg;
+                    vertical-alignment: center;
+                }
             }
         }
 
-        HorizontalLayout {
-            spacing: 3px;
-            alignment: center;
-            for k in root.row1 : Keycap {
-                data: k;
-                unit-width: root.unit-w;
-                key-height: root.key-h;
-                compact: root.is-compact;
-                key-clicked(code) => { root.key-clicked(code); }
-            }
-        }
+        Rectangle {
+            background: AppTheme.is-dark ? #1e1e20 : #eeeeee;
+            border-radius: 6px;
+            border-width: 1px;
+            border-color: AppTheme.border-subtle;
+            min-height: root.key-h * 5 + 24px;
 
-        HorizontalLayout {
-            spacing: 3px;
-            alignment: center;
-            for k in root.row2 : Keycap {
-                data: k;
-                unit-width: root.unit-w;
-                key-height: root.key-h;
-                compact: root.is-compact;
-                key-clicked(code) => { root.key-clicked(code); }
-            }
-        }
+            VerticalLayout {
+                padding: 6px;
+                spacing: 3px;
+                alignment: center;
 
-        HorizontalLayout {
-            spacing: 3px;
-            alignment: center;
-            for k in root.row3 : Keycap {
-                data: k;
-                unit-width: root.unit-w;
-                key-height: root.key-h;
-                compact: root.is-compact;
-                key-clicked(code) => { root.key-clicked(code); }
-            }
-        }
+                HorizontalLayout {
+                    spacing: 3px;
+                    alignment: center;
+                    for k in root.row0 : Keycap {
+                        data: k;
+                        unit-width: root.unit-w;
+                        key-height: root.key-h;
+                        compact: root.is-compact;
+                        key-clicked(code) => { root.key-clicked(code); }
+                    }
+                }
 
-        HorizontalLayout {
-            spacing: 3px;
-            alignment: center;
-            for k in root.row4 : Keycap {
-                data: k;
-                unit-width: root.unit-w;
-                key-height: root.key-h;
-                compact: root.is-compact;
-                key-clicked(code) => { root.key-clicked(code); }
+                HorizontalLayout {
+                    spacing: 3px;
+                    alignment: center;
+                    for k in root.row1 : Keycap {
+                        data: k;
+                        unit-width: root.unit-w;
+                        key-height: root.key-h;
+                        compact: root.is-compact;
+                        key-clicked(code) => { root.key-clicked(code); }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 3px;
+                    alignment: center;
+                    for k in root.row2 : Keycap {
+                        data: k;
+                        unit-width: root.unit-w;
+                        key-height: root.key-h;
+                        compact: root.is-compact;
+                        key-clicked(code) => { root.key-clicked(code); }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 3px;
+                    alignment: center;
+                    for k in root.row3 : Keycap {
+                        data: k;
+                        unit-width: root.unit-w;
+                        key-height: root.key-h;
+                        compact: root.is-compact;
+                        key-clicked(code) => { root.key-clicked(code); }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 3px;
+                    alignment: center;
+                    for k in root.row4 : Keycap {
+                        data: k;
+                        unit-width: root.unit-w;
+                        key-height: root.key-h;
+                        compact: root.is-compact;
+                        key-clicked(code) => { root.key-clicked(code); }
+                    }
+                }
             }
         }
     }
