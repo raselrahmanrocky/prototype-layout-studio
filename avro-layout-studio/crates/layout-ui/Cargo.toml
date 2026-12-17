@@ -1,0 +1,23 @@
+[package]
+name = "layout-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Responsive Slint desktop studio & viewer for Bangla fixed keyboard layouts"
+
+[dependencies]
+layout-core = { path = "../layout-core" }
+slint = { version = "1.9", features = ["renderer-skia"] }
+rfd = "0.15"
+serde_json = { workspace = true }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+slint-build = "1.9"

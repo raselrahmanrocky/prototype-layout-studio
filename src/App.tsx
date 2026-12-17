@@ -1,0 +1,638 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FilePlus2, FolderOpen, Save, Sun, Moon, Monitor } from 'lucide-react';
+import { EditorSidebar } from './components/EditorSidebar';
+import { KeyboardGrid } from './components/KeyboardGrid';
+import { LivePreview } from './components/LivePreview';
+import { RustSourceExplorer } from './components/RustSourceExplorer';
+import { findPhysicalKey } from './core/keys';
+import { toOpenBanglaJson } from './core/openbangla';
+import { BUNDLED_PRESETS, clonePreset, parseLayoutJson } from './core/presets';
+import {
+  KEY_LAYERS,
+  createBlankLayout,
+  emptyKeyMapping,
+  type KeyLayer,
+  type KeySequence,
+  type LayoutDocument,
+} from './core/schema';
+import { SimulatorEngine } from './core/simulator';
+import { hasBlockingErrors, validateDocument } from './core/validator';
+
+type ThemeMode = 'auto' | 'light' | 'dark';
+type WorkspaceSection = 'studio' | 'rust-code';
+
+export default function App() {
+  const [section, setSection] = useState<WorkspaceSection>('studio');
+  const [editorMode, setEditorMode] = useState(true);
+  const [themeMode, setThemeMode] = useState<ThemeMode>('light');
+  const [activePresetId, setActivePresetId] = useState('jatiya');
+  const [doc, setDoc] = useState<LayoutDocument>(() => clonePreset('jatiya'));
+  const [activeLayer, setActiveLayer] = useState<KeyLayer>('normal');
+  const [selectedKey, setSelectedKey] = useState<string | null>('KeyJ');
+  const [focusedLayer, setFocusedLayer] = useState<KeyLayer>('normal');
+  const [pressedKeys, setPressedKeys] = useState<Set<string>>(new Set());
+
+  const [previewFocused, setPreviewFocused] = useState(false);
+  const [previewText, setPreviewText] = useState('');
+  const [lastCodepoint, setLastCodepoint] = useState('');
+  const [linkArmed, setLinkArmed] = useState(false);
+  const [viewerInspector, setViewerInspector] = useState(
+    'Press any physical key to inspect its active mapping and Unicode codepoint'
+  );
+  const [notice, setNotice] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const engineRef = useRef<SimulatorEngine>(new SimulatorEngine(doc));
+
+  useEffect(() => {
+    engineRef.current.updateDocument(doc);
+  }, [doc]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const apply = (dark: boolean) => root.classList.toggle('dark', dark);
+    if (themeMode === 'dark') {
+      apply(true);
+      return;
+    }
+    if (themeMode === 'light') {
+      apply(false);
+      return;
+    }
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    apply(mq.matches);
+    const handler = (e: MediaQueryListEvent) => apply(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, [themeMode]);
+
+  const issues = useMemo(() => validateDocument(doc), [doc]);
+
+  const handleSaveJson = useCallback(() => {
+    if (hasBlockingErrors(doc)) {
+      const firstErr = validateDocument(doc).find((i) => i.severity === 'error');
+      setNotice({
+        kind: 'error',
+        text: firstErr ? firstErr.message : 'Fix validation errors before saving.',
+      });
+      return;
+    }
+    const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${doc.meta.id || 'layout'}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setNotice({ kind: 'info', text: `Exported ${doc.meta.name}.json` });
+  }, [doc]);
+
+  const handleExportObkJson = useCallback(() => {
+    if (hasBlockingErrors(doc)) {
+      const firstErr = validateDocument(doc).find((i) => i.severity === 'error');
+      setNotice({
+        kind: 'error',
+        text: firstErr ? firstErr.message : 'Fix validation errors before exporting.',
+      });
+      return;
+    }
+    const obk = toOpenBanglaJson(doc);
+    const blob = new Blob([JSON.stringify(obk, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${doc.meta.id || 'layout'}-openbangla.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setNotice({ kind: 'info', text: `Exported OpenBangla v2 JSON (${doc.meta.name})` });
+  }, [doc]);
+
+  const handleOpenClick = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
+
+  const handleFileImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = parseLayoutJson(String(reader.result));
+        setDoc(parsed);
+        setSelectedKey(null);
+        engineRef.current.clear();
+        setPreviewText('');
+        setNotice({ kind: 'info', text: `Loaded ${parsed.meta.name || file.name}` });
+      } catch {
+        setNotice({ kind: 'error', text: 'Invalid JSON layout file.' });
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handleToggleAltGr = useCallback(() => {
+    setActiveLayer((prev) => {
+      if (prev === 'altgr') return 'normal';
+      if (prev === 'shift_altgr') return 'shift';
+      if (prev === 'shift') return 'shift_altgr';
+      return 'altgr';
+    });
+  }, []);
+
+  const handleSimulatorKey = useCallback((keyCode: string, shift: boolean, altgr: boolean) => {
+    const res = engineRef.current.processKey(keyCode, shift, altgr);
+    setPreviewText(res.text);
+    setLastCodepoint(res.codepoints);
+    setLinkArmed(res.linkArmed);
+  }, []);
+
+  // Global keyboard shortcuts & Viewer Mode real-time physical keyboard sync
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        handleSaveJson();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {
+        e.preventDefault();
+        handleOpenClick();
+        return;
+      }
+      if (e.altKey && e.key.toLowerCase() === 'g') {
+        e.preventDefault();
+        handleToggleAltGr();
+        return;
+      }
+      if (e.key === 'Escape') {
+        setSelectedKey(null);
+        return;
+      }
+
+      if (e.code) {
+        setPressedKeys((prev) => {
+          const next = new Set(prev);
+          next.add(e.code);
+          return next;
+        });
+      }
+
+      const targetTag = (e.target as HTMLElement | null)?.tagName;
+      const isTextInput = targetTag === 'INPUT' || targetTag === 'TEXTAREA' || targetTag === 'SELECT';
+
+      if (e.key === 'Tab' && !isTextInput) {
+        e.preventDefault();
+        setActiveLayer((prev) => {
+          const idx = KEY_LAYERS.findIndex((l) => l.id === prev);
+          return KEY_LAYERS[(idx + 1) % KEY_LAYERS.length].id;
+        });
+        return;
+      }
+
+      if (!editorMode && !isTextInput && !previewFocused) {
+        const altgr = e.getModifierState('AltGraph') || (e.altKey && e.ctrlKey);
+        const isLinkDown = Boolean(doc.behaviors.link_key) && e.code === doc.behaviors.link_key;
+        let nextLayer: KeyLayer = activeLayer;
+        if (isLinkDown) {
+          nextLayer = e.shiftKey ? 'link_shift' : 'link_normal';
+        } else if (altgr && e.shiftKey) {
+          nextLayer = 'shift_altgr';
+        } else if (altgr) {
+          nextLayer = 'altgr';
+        } else if (e.shiftKey) {
+          nextLayer = 'shift';
+        } else if (e.key === 'Shift' || e.key === 'AltGraph') {
+          nextLayer = 'normal';
+        }
+
+        if (nextLayer !== activeLayer) {
+          setActiveLayer(nextLayer);
+        }
+
+        if (e.code) {
+          const mapped = doc.keymap[e.code]?.[nextLayer] ?? '';
+          const cp = Array.from(mapped)
+            .map((c) => `U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`)
+            .join(' ');
+          const layerLabel = KEY_LAYERS.find((l) => l.id === nextLayer)?.label ?? nextLayer;
+          setViewerInspector(
+            `${e.code} [${layerLabel}] → ${mapped || 'Unmapped'} (${cp || '—'})`
+          );
+        }
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code) {
+        setPressedKeys((prev) => {
+          if (!prev.has(e.code)) return prev;
+          const next = new Set(prev);
+          next.delete(e.code);
+          return next;
+        });
+      }
+      if (!editorMode && !previewFocused) {
+        const altgr = e.getModifierState('AltGraph');
+        if (!e.shiftKey && !altgr) {
+          setActiveLayer('normal');
+        }
+      }
+    };
+
+    const onWindowBlur = () => {
+      setPressedKeys(new Set());
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onWindowBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onWindowBlur);
+    };
+  }, [activeLayer, doc, editorMode, handleOpenClick, handleSaveJson, handleToggleAltGr, previewFocused]);
+
+  const handlePresetChange = (id: string) => {
+    setActivePresetId(id);
+    const loaded = clonePreset(id);
+    setDoc(loaded);
+    setSelectedKey('KeyJ');
+    engineRef.current.clear();
+    setPreviewText('');
+    setLastCodepoint('');
+    setLinkArmed(false);
+    setNotice(null);
+  };
+
+  const handleNewBlank = () => {
+    setActivePresetId('');
+    setDoc(createBlankLayout());
+    setSelectedKey('KeyJ');
+    engineRef.current.clear();
+    setPreviewText('');
+    setLastCodepoint('');
+    setLinkArmed(false);
+    setNotice({ kind: 'info', text: 'Started a blank layout.' });
+  };
+
+  const handleKeyClick = (code: string) => {
+    if (code === 'AltRight') {
+      handleToggleAltGr();
+      return;
+    }
+    const def = findPhysicalKey(code);
+    if (!def || def.isModifier) {
+      return;
+    }
+    if (previewFocused) {
+      const shift = activeLayer === 'shift' || activeLayer === 'shift_altgr' || activeLayer === 'link_shift';
+      const altgr = activeLayer === 'altgr' || activeLayer === 'shift_altgr';
+      handleSimulatorKey(code, shift, altgr);
+      return;
+    }
+    setSelectedKey(code);
+    if (!editorMode) {
+      const mapped = doc.keymap[code]?.[activeLayer] ?? '';
+      const cp = Array.from(mapped)
+        .map((c) => `U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`)
+        .join(' ');
+      const layerLabel = KEY_LAYERS.find((l) => l.id === activeLayer)?.label ?? activeLayer;
+      setViewerInspector(`${code} [${layerLabel}] → ${mapped || 'Unmapped'} (${cp || '—'})`);
+    }
+  };
+
+  const updateKeyLayer = (keyCode: string, layer: KeyLayer, value: string) => {
+    setDoc((prev) => {
+      const existing = prev.keymap[keyCode] ?? emptyKeyMapping();
+      return {
+        ...prev,
+        keymap: {
+          ...prev.keymap,
+          [keyCode]: { ...existing, [layer]: value },
+        },
+      };
+    });
+  };
+
+  const clearKey = (keyCode: string) => {
+    setDoc((prev) => {
+      const nextMap = { ...prev.keymap };
+      delete nextMap[keyCode];
+      return { ...prev, keymap: nextMap };
+    });
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-neutral-950 dark:text-neutral-100">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json,application/json"
+        onChange={handleFileImport}
+        className="hidden"
+      />
+
+      {/* 3-Zone Top Bar */}
+      <header className="border-b border-slate-200 bg-white px-4 py-3 sm:px-6 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 sm:gap-8">
+          <span className="text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 dark:text-white">
+            Avro Layout Studio
+          </span>
+
+          <nav className="flex items-center gap-5 text-sm font-medium text-slate-600 dark:text-neutral-300">
+            <button
+              type="button"
+              onClick={() => setSection('studio')}
+              className={`whitespace-nowrap shrink-0 border-b-2 py-0.5 transition-colors ${
+                section === 'studio'
+                  ? 'border-sky-600 text-slate-900 dark:border-sky-400 dark:text-white'
+                  : 'border-transparent hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              Layout Studio
+            </button>
+            <button
+              type="button"
+              onClick={() => setSection('rust-code')}
+              className={`whitespace-nowrap shrink-0 border-b-2 py-0.5 transition-colors ${
+                section === 'rust-code'
+                  ? 'border-sky-600 text-slate-900 dark:border-sky-400 dark:text-white'
+                  : 'border-transparent hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              Rust &amp; Slint Workspace
+            </button>
+          </nav>
+
+          <button
+            type="button"
+            onClick={handleSaveJson}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-700 whitespace-nowrap shrink-0 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400"
+          >
+            <Save className="h-3.5 w-3.5" />
+            Save JSON
+          </button>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-[1440px] space-y-4 p-4 sm:p-6">
+        {section === 'rust-code' ? (
+          <RustSourceExplorer />
+        ) : (
+          <>
+            {/* Workspace Toolbar */}
+            <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleNewBlank}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                  >
+                    <FilePlus2 className="h-3.5 w-3.5" />
+                    New
+                  </button>
+
+                  <select
+                    aria-label="Load preset layout"
+                    value={activePresetId}
+                    onChange={(e) => handlePresetChange(e.target.value)}
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200"
+                  >
+                    {!activePresetId && <option value="">Custom Layout</option>}
+                    {BUNDLED_PRESETS.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        Preset: {p.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={handleOpenClick}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                  >
+                    <FolderOpen className="h-3.5 w-3.5" />
+                    Open
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleExportObkJson}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    Export OBK
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleToggleAltGr}
+                    title="Toggle Normal / AltGr Mode (Alt+G)"
+                    className={`rounded-md border px-3 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
+                      activeLayer === 'altgr' || activeLayer === 'shift_altgr'
+                        ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-950/60 dark:text-indigo-200'
+                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-800'
+                    }`}
+                  >
+                    {activeLayer === 'altgr' || activeLayer === 'shift_altgr'
+                      ? 'AltGr Mode'
+                      : 'Normal Mode'}
+                  </button>
+                  <div className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-neutral-800">
+                    <button
+                      type="button"
+                      onClick={() => setEditorMode(false)}
+                      className={`rounded-md px-3 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
+                        !editorMode
+                          ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-900 dark:text-white'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:text-white'
+                      }`}
+                    >
+                      Viewer Mode
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditorMode(true)}
+                      className={`rounded-md px-3 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
+                        editorMode
+                          ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-900 dark:text-white'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:text-white'
+                      }`}
+                    >
+                      Editor Mode
+                    </button>
+                  </div>
+
+                  <div className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-neutral-800">
+                    {(
+                      [
+                        ['auto', Monitor, 'Auto'],
+                        ['light', Sun, 'Light'],
+                        ['dark', Moon, 'Dark'],
+                      ] as const
+                    ).map(([mode, Icon, label]) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        title={`Theme: ${label}`}
+                        onClick={() => setThemeMode(mode)}
+                        className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+                          themeMode === mode
+                            ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-900 dark:text-white'
+                            : 'text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:text-white'
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">{label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Layer Switcher Row */}
+              <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+                {KEY_LAYERS.map((layer) => (
+                  <button
+                    key={layer.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveLayer(layer.id);
+                      setFocusedLayer(layer.id);
+                    }}
+                    className={`rounded-md border px-2 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                      activeLayer === layer.id
+                        ? 'border-sky-600 bg-sky-600 text-white dark:border-sky-500 dark:bg-sky-500 dark:text-slate-950'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-300 dark:hover:bg-neutral-800'
+                    }`}
+                  >
+                    <span className="sm:hidden">{layer.shortLabel}</span>
+                    <span className="hidden sm:inline">{layer.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              {notice && (
+                <div
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium ${
+                    notice.kind === 'error'
+                      ? 'bg-rose-50 text-rose-800 dark:bg-rose-950/50 dark:text-rose-200'
+                      : 'bg-sky-50 text-sky-800 dark:bg-sky-950/50 dark:text-sky-200'
+                  }`}
+                >
+                  {notice.text}
+                </div>
+              )}
+            </div>
+
+            {/* Responsive Studio Body */}
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+              <div className="min-w-0 flex-1 space-y-4">
+                <KeyboardGrid
+                  doc={doc}
+                  activeLayer={activeLayer}
+                  selectedKey={editorMode ? selectedKey : null}
+                  pressedKeys={pressedKeys}
+                  onKeyClick={handleKeyClick}
+                />
+
+                {!editorMode && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs dark:border-neutral-800 dark:bg-neutral-900">
+                    <span className="font-bengali font-medium text-slate-800 dark:text-neutral-100">
+                      {viewerInspector}
+                    </span>
+                    <span className="text-slate-500 dark:text-neutral-400">
+                      {doc.meta.name || 'Untitled'} · v{doc.meta.version || '1.0.0'}
+                    </span>
+                  </div>
+                )}
+
+                <LivePreview
+                  doc={doc}
+                  text={previewText}
+                  lastCodepoint={lastCodepoint}
+                  linkArmed={linkArmed}
+                  isFocused={previewFocused}
+                  onFocusChange={setPreviewFocused}
+                  onSimulatorKey={handleSimulatorKey}
+                  onClear={() => {
+                    engineRef.current.clear();
+                    setPreviewText('');
+                    setLastCodepoint('');
+                    setLinkArmed(false);
+                  }}
+                />
+              </div>
+
+              {editorMode && (
+                <EditorSidebar
+                  doc={doc}
+                  selectedKey={selectedKey}
+                  focusedLayer={focusedLayer}
+                  issues={issues}
+                  onSetFocusedLayer={setFocusedLayer}
+                  onUpdateKeyLayer={updateKeyLayer}
+                  onClearKey={clearKey}
+                  onDeselectKey={() => setSelectedKey(null)}
+                  onAddSequence={(seq) =>
+                    setDoc((prev) => ({ ...prev, sequences: [...prev.sequences, seq] }))
+                  }
+                  onToggleSequence={(idx) =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      sequences: prev.sequences.map((s, i) =>
+                        i === idx ? { ...s, enabled: !s.enabled } : s
+                      ),
+                    }))
+                  }
+                  onToggleSequenceRegex={(idx) =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      sequences: prev.sequences.map((s, i) =>
+                        i === idx ? { ...s, is_regex: !s.is_regex } : s
+                      ),
+                    }))
+                  }
+                  onDeleteSequence={(idx) =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      sequences: prev.sequences.filter((_, i) => i !== idx),
+                    }))
+                  }
+                  onUpdateBehaviors={(patch) =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      behaviors: { ...prev.behaviors, ...patch },
+                    }))
+                  }
+                  onUpdateTriggers={(patch) =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      trigger_keys: { ...prev.trigger_keys, ...patch },
+                    }))
+                  }
+                  onUpdateMeta={(patch) =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      meta: { ...prev.meta, ...patch },
+                    }))
+                  }
+                />
+              )}
+            </div>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,483 @@
+import { Button, ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
+import { AppTheme } from "theme.slint";
+import { FluentCheck, FluentGroupBox } from "widgets.slint";
+
+export struct SequenceItem {
+    index: int,
+    keys_display: string,
+    pattern: string,
+    is_regex: bool,
+    output: string,
+    comment: string,
+    enabled: bool,
+    is_single_key: bool,
+}
+
+export component EditorSidebar inherits Rectangle {
+    in-out property <int> active-tab: 0; // 0 = Key Edit, 1 = Sequences, 2 = Rules & Triggers, 3 = Metadata
+    in property <string> selected-key-code: "";
+    in property <string> selected-key-label: "";
+    in-out property <int> focused-layer-index: 0;
+
+    in-out property <string> layer-normal: "";
+    in-out property <string> layer-shift: "";
+    in-out property <string> layer-altgr: "";
+    in-out property <string> layer-shift-altgr: "";
+    in-out property <string> layer-link-normal: "";
+    in-out property <string> layer-link-shift: "";
+
+    in property <[SequenceItem]> sequences;
+    in-out property <bool> hide-single-keys: false;
+    in-out property <string> sequence-filter: "";
+    in-out property <string> new-seq-keys: "";
+    in-out property <string> new-seq-output: "";
+    in-out property <string> new-seq-comment: "";
+    in-out property <bool> new-seq-regex: false;
+
+    in-out property <string> link-key-code: "KeyG";
+    in-out property <bool> rule-pre-base-vowel: true;
+    in-out property <bool> rule-compound-vowels: true;
+    in-out property <bool> rule-vowel-composition: true;
+    in-out property <bool> rule-reph: true;
+    in-out property <bool> rule-chandrabindu: true;
+
+    in-out property <string> trig-e-kaar: "";
+    in-out property <string> trig-i-kaar: "";
+    in-out property <string> trig-oi-kaar: "";
+    in-out property <string> trig-aa-kaar: "";
+    in-out property <string> trig-au-kaar: "";
+    in-out property <string> trig-reph: "";
+    in-out property <string> trig-hasanta: "";
+
+    in-out property <string> meta-name: "";
+    in-out property <string> meta-version: "";
+    in-out property <string> meta-developer: "";
+    in-out property <string> meta-comment: "";
+    in property <string> validation-summary: "";
+
+    callback update-key-layer(int, string);
+    callback clear-selected-key();
+    callback deselect-key();
+    callback insert-helper-char(string);
+    callback add-sequence();
+    callback toggle-sequence-regex(int);
+    callback delete-sequence(int);
+    callback update-behaviors();
+    callback update-metadata();
+
+    property <[string]> helper-chars: [
+        "্", "্য", "্র", "র্", "ৎ", "ং", "ঃ", "ঁ",
+        "া", "ি", "ী", "ু", "ূ", "ৃ", "ে", "ৈ", "ো", "ৌ",
+        "\u{200C}", "\u{200D}"
+    ];
+
+    background: AppTheme.bg-card;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: AppTheme.border-subtle;
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 10px;
+
+        // Tab header row
+        HorizontalLayout {
+            spacing: 4px;
+            for tab-item[idx] in ["Key Edit", "Sequences", "Rules", "Meta"] : TouchArea {
+                horizontal-stretch: 1;
+                height: 30px;
+                mouse-cursor: pointer;
+                clicked => { root.active-tab = idx; }
+
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                    border-radius: 6px;
+                    background: root.active-tab == idx ? AppTheme.accent : AppTheme.bg-subtle;
+
+                    Text {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        height: parent.height;
+                        text: tab-item;
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: root.active-tab == idx ? AppTheme.accent-fg : AppTheme.text-primary;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        ScrollView {
+            vertical-stretch: 1;
+
+            VerticalLayout {
+                padding-right: 18px;
+                spacing: 12px;
+                alignment: start;
+
+                // TAB 0: KEY EDIT
+                if root.active-tab == 0 : VerticalLayout {
+                    spacing: 10px;
+
+                    if root.selected-key-code == "" : FluentGroupBox {
+                        title: "Key Inspector";
+                        Text {
+                            text: "Click any physical keycap on the keyboard grid to map its 6 layers, or press Esc to deselect.";
+                            font-size: 12px;
+                            color: AppTheme.text-secondary;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    if root.selected-key-code != "" : VerticalLayout {
+                        spacing: 10px;
+
+                        FluentGroupBox {
+                            title: "Key: " + root.selected-key-label + " (" + root.selected-key-code + ")";
+
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Button {
+                                    text: "Done (Esc)";
+                                    clicked => { root.deselect-key(); }
+                                }
+                                Button {
+                                    text: "Clear Key";
+                                    clicked => { root.clear-selected-key(); }
+                                }
+                            }
+
+                            VerticalLayout {
+                                spacing: 6px;
+                                // Layer 0: Normal
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Text { text: "Normal:"; width: 84px; font-size: 12px; color: AppTheme.text-secondary; vertical-alignment: center; }
+                                    LineEdit {
+                                        horizontal-stretch: 1;
+                                        text <=> root.layer-normal;
+                                        edited(v) => { root.focused-layer-index = 0; root.update-key-layer(0, v); }
+                                    }
+                                }
+                                // Layer 1: Shift
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Text { text: "Shift:"; width: 84px; font-size: 12px; color: AppTheme.text-secondary; vertical-alignment: center; }
+                                    LineEdit {
+                                        horizontal-stretch: 1;
+                                        text <=> root.layer-shift;
+                                        edited(v) => { root.focused-layer-index = 1; root.update-key-layer(1, v); }
+                                    }
+                                }
+                                // Layer 2: AltGr
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Text { text: "AltGr:"; width: 84px; font-size: 12px; color: AppTheme.text-secondary; vertical-alignment: center; }
+                                    LineEdit {
+                                        horizontal-stretch: 1;
+                                        text <=> root.layer-altgr;
+                                        edited(v) => { root.focused-layer-index = 2; root.update-key-layer(2, v); }
+                                    }
+                                }
+                                // Layer 3: Shift+AltGr
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Text { text: "Shift+AltGr:"; width: 84px; font-size: 12px; color: AppTheme.text-secondary; vertical-alignment: center; }
+                                    LineEdit {
+                                        horizontal-stretch: 1;
+                                        text <=> root.layer-shift-altgr;
+                                        edited(v) => { root.focused-layer-index = 3; root.update-key-layer(3, v); }
+                                    }
+                                }
+                                // Layer 4: Link+Normal
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Text { text: "Link+Normal:"; width: 84px; font-size: 12px; color: AppTheme.text-secondary; vertical-alignment: center; }
+                                    LineEdit {
+                                        horizontal-stretch: 1;
+                                        text <=> root.layer-link-normal;
+                                        edited(v) => { root.focused-layer-index = 4; root.update-key-layer(4, v); }
+                                    }
+                                }
+                                // Layer 5: Link+Shift
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Text { text: "Link+Shift:"; width: 84px; font-size: 12px; color: AppTheme.text-secondary; vertical-alignment: center; }
+                                    LineEdit {
+                                        horizontal-stretch: 1;
+                                        text <=> root.layer-link-shift;
+                                        edited(v) => { root.focused-layer-index = 5; root.update-key-layer(5, v); }
+                                    }
+                                }
+                            }
+                        }
+
+                        FluentGroupBox {
+                            title: "Bengali Helpers & Special Chars";
+                            Text {
+                                text: "Click to insert into active layer field:";
+                                font-size: 11px;
+                                color: AppTheme.text-secondary;
+                            }
+                            VerticalLayout {
+                                spacing: 4px;
+                                HorizontalLayout {
+                                    spacing: 4px;
+                                    for ch in ["্", "্য", "্র", "র্", "ৎ", "ং", "ঃ", "ঁ"] : Button {
+                                        text: ch;
+                                        horizontal-stretch: 1;
+                                        clicked => { root.insert-helper-char(ch); }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    spacing: 4px;
+                                    for ch in ["া", "ি", "ী", "ু", "ূ", "ৃ", "ে", "ৈ"] : Button {
+                                        text: ch;
+                                        horizontal-stretch: 1;
+                                        clicked => { root.insert-helper-char(ch); }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    spacing: 4px;
+                                    Button { text: "ো"; horizontal-stretch: 1; clicked => { root.insert-helper-char("ো"); } }
+                                    Button { text: "ৌ"; horizontal-stretch: 1; clicked => { root.insert-helper-char("ৌ"); } }
+                                    Button { text: "ZWNJ"; horizontal-stretch: 1; clicked => { root.insert-helper-char("\u{200C}"); } }
+                                    Button { text: "ZWJ"; horizontal-stretch: 1; clicked => { root.insert-helper-char("\u{200D}"); } }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // TAB 1: SEQUENCES
+                if root.active-tab == 1 : VerticalLayout {
+                    spacing: 10px;
+
+                    FluentGroupBox {
+                        title: "Add Sequence / Regex Rule";
+                        LineEdit {
+                            placeholder-text: "Keys (e.g. KeyJ + KeyG + Shift+KeyN) or Regex";
+                            text <=> root.new-seq-keys;
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            LineEdit {
+                                horizontal-stretch: 1;
+                                placeholder-text: "Output (e.g. ক্ষ)";
+                                text <=> root.new-seq-output;
+                            }
+                            LineEdit {
+                                horizontal-stretch: 1;
+                                placeholder-text: "Comment";
+                                text <=> root.new-seq-comment;
+                            }
+                        }
+                        FluentCheck {
+                            text: "Use Regex Pattern";
+                            checked <=> root.new-seq-regex;
+                        }
+                        Button {
+                            text: "+ Add Sequence";
+                            primary: true;
+                            clicked => { root.add-sequence(); }
+                        }
+                    }
+
+                    FluentGroupBox {
+                        title: "Active Sequences";
+                        FluentCheck {
+                            text: "Hide single keys";
+                            checked <=> root.hide-single-keys;
+                        }
+                        LineEdit {
+                            placeholder-text: "Filter sequences...";
+                            text <=> root.sequence-filter;
+                        }
+
+                        for seq in root.sequences : Rectangle {
+                            border-radius: 6px;
+                            border-width: 1px;
+                            border-color: AppTheme.border-subtle;
+                            background: AppTheme.bg-subtle;
+                            height: seq-col.preferred-height + 12px;
+
+                            seq-col := VerticalLayout {
+                                padding: 8px;
+                                spacing: 4px;
+
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Text {
+                                        text: seq.is_regex ? "[Regex] " + seq.pattern : seq.keys_display;
+                                        font-size: 11px;
+                                        font-weight: 600;
+                                        color: AppTheme.text-primary;
+                                        horizontal-stretch: 1;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: "→ " + seq.output;
+                                        font-family: "Kalpurush";
+                                        font-size: 13px;
+                                        font-weight: 700;
+                                        color: AppTheme.accent;
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Text {
+                                        text: seq.comment;
+                                        font-size: 11px;
+                                        color: AppTheme.text-secondary;
+                                        horizontal-stretch: 1;
+                                        overflow: elide;
+                                    }
+                                    Button {
+                                        text: "✕";
+                                        clicked => { root.delete-sequence(seq.index); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // TAB 2: RULES & TRIGGERS
+                if root.active-tab == 2 : VerticalLayout {
+                    spacing: 10px;
+
+                    FluentGroupBox {
+                        title: "Link Key & Layout Behaviors";
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: "Link Key:";
+                                font-size: 12px;
+                                color: AppTheme.text-secondary;
+                                vertical-alignment: center;
+                            }
+                            ComboBox {
+                                horizontal-stretch: 1;
+                                model: ["KeyG", "Slash", "KeyH", "Semicolon"];
+                                current-value <=> root.link-key-code;
+                                selected => { root.update-behaviors(); }
+                            }
+                        }
+
+                        FluentCheck {
+                            text: "Pre-base Vowel Reordering (ি, ে, ৈ)";
+                            checked <=> root.rule-pre-base-vowel;
+                            toggled => { root.update-behaviors(); }
+                        }
+                        FluentCheck {
+                            text: "Compound Vowels (ে+া → ো, ে+ৗ → ৌ)";
+                            checked <=> root.rule-compound-vowels;
+                            toggled => { root.update-behaviors(); }
+                        }
+                        FluentCheck {
+                            text: "Vowel Composition (অ+া → আ)";
+                            checked <=> root.rule-vowel-composition;
+                            toggled => { root.update-behaviors(); }
+                        }
+                        FluentCheck {
+                            text: "Reph Rule (ক+র্ → র্ক)";
+                            checked <=> root.rule-reph;
+                            toggled => { root.update-behaviors(); }
+                        }
+                        FluentCheck {
+                            text: "Chandrabindu Fix (ক+ঁ+া → কাঁ)";
+                            checked <=> root.rule-chandrabindu;
+                            toggled => { root.update-behaviors(); }
+                        }
+                    }
+
+                    FluentGroupBox {
+                        title: "Traditional Trigger Keys";
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text { text: "e-kaar (ে):"; width: 90px; font-size: 11px; color: AppTheme.text-secondary; vertical-alignment: center; }
+                            LineEdit { horizontal-stretch: 1; text <=> root.trig-e-kaar; edited => { root.update-behaviors(); } }
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text { text: "i-kaar (ি):"; width: 90px; font-size: 11px; color: AppTheme.text-secondary; vertical-alignment: center; }
+                            LineEdit { horizontal-stretch: 1; text <=> root.trig-i-kaar; edited => { root.update-behaviors(); } }
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text { text: "oi-kaar (ৈ):"; width: 90px; font-size: 11px; color: AppTheme.text-secondary; vertical-alignment: center; }
+                            LineEdit { horizontal-stretch: 1; text <=> root.trig-oi-kaar; edited => { root.update-behaviors(); } }
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text { text: "aa-kaar (া):"; width: 90px; font-size: 11px; color: AppTheme.text-secondary; vertical-alignment: center; }
+                            LineEdit { horizontal-stretch: 1; text <=> root.trig-aa-kaar; edited => { root.update-behaviors(); } }
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text { text: "Reph (র্):"; width: 90px; font-size: 11px; color: AppTheme.text-secondary; vertical-alignment: center; }
+                            LineEdit { horizontal-stretch: 1; text <=> root.trig-reph; edited => { root.update-behaviors(); } }
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text { text: "Hasanta (্):"; width: 90px; font-size: 11px; color: AppTheme.text-secondary; vertical-alignment: center; }
+                            LineEdit { horizontal-stretch: 1; text <=> root.trig-hasanta; edited => { root.update-behaviors(); } }
+                        }
+                    }
+                }
+
+                // TAB 3: METADATA & SHORTCUTS
+                if root.active-tab == 3 : VerticalLayout {
+                    spacing: 10px;
+
+                    FluentGroupBox {
+                        title: "Layout Metadata";
+                        Text { text: "Layout Name *"; font-size: 11px; color: AppTheme.text-secondary; }
+                        LineEdit {
+                            placeholder-text: "Required before saving";
+                            text <=> root.meta-name;
+                            edited => { root.update-metadata(); }
+                        }
+                        Text { text: "Version"; font-size: 11px; color: AppTheme.text-secondary; }
+                        LineEdit {
+                            text <=> root.meta-version;
+                            edited => { root.update-metadata(); }
+                        }
+                        Text { text: "Developer"; font-size: 11px; color: AppTheme.text-secondary; }
+                        LineEdit {
+                            text <=> root.meta-developer;
+                            edited => { root.update-metadata(); }
+                        }
+                        Text { text: "Comment"; font-size: 11px; color: AppTheme.text-secondary; }
+                        LineEdit {
+                            text <=> root.meta-comment;
+                            edited => { root.update-metadata(); }
+                        }
+                        if root.validation-summary != "" : Text {
+                            text: root.validation-summary;
+                            font-size: 11px;
+                            color: AppTheme.danger;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    FluentGroupBox {
+                        title: "Keyboard Shortcuts";
+                        Text { text: "Ctrl + S : Save JSON layout"; font-size: 11px; color: AppTheme.text-secondary; }
+                        Text { text: "Ctrl + O : Open JSON layout"; font-size: 11px; color: AppTheme.text-secondary; }
+                        Text { text: "Alt + G  : Toggle AltGr layer"; font-size: 11px; color: AppTheme.text-secondary; }
+                        Text { text: "Tab      : Cycle key layers"; font-size: 11px; color: AppTheme.text-secondary; }
+                        Text { text: "Esc      : Deselect selected key"; font-size: 11px; color: AppTheme.text-secondary; }
+                    }
+                }
+            }
+        }
+    }
+}

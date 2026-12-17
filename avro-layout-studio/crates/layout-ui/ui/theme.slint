@@ -1,0 +1,43 @@
+import { Palette } from "std-widgets.slint";
+
+export global AppTheme {
+    // 0 = Auto (System), 1 = Light, 2 = Dark
+    in-out property <int> theme-mode: 0;
+    out property <bool> is-dark: Palette.color-scheme == ColorScheme.dark;
+
+    callback titlebar-theme-changed(bool);
+
+    public function set-theme(mode: int) {
+        theme-mode = mode;
+        if (mode == 0) {
+            Palette.color-scheme = ColorScheme.unknown;
+        } else if (mode == 1) {
+            Palette.color-scheme = ColorScheme.light;
+        } else {
+            Palette.color-scheme = ColorScheme.dark;
+        }
+        titlebar-theme-changed(Palette.color-scheme == ColorScheme.dark);
+    }
+
+    changed is-dark => {
+        titlebar-theme-changed(is-dark);
+    }
+
+    out property <color> bg-window: is-dark ? #1c1c1c : #f3f3f3;
+    out property <color> bg-card: is-dark ? #252525 : #ffffff;
+    out property <color> bg-subtle: is-dark ? #2e2e2e : #eceef1;
+    out property <color> bg-keycap: is-dark ? #2a2a2d : #ffffff;
+    out property <color> bg-keycap-modifier: is-dark ? #222225 : #e7e7e7;
+    out property <color> bg-keycap-hover: is-dark ? #14532d : #d8fad8;
+    out property <color> bg-keycap-selected: is-dark ? #713f12 : #ffffc8;
+    out property <color> bg-keycap-pressed: is-dark ? #1d4ed8 : #dbeafe;
+    out property <color> border-subtle: is-dark ? #383838 : #dcdcdc;
+    out property <color> border-control: is-dark ? #555555 : #cfcfcf;
+    out property <color> text-primary: is-dark ? #ffffff : #1a1a1a;
+    out property <color> text-secondary: is-dark ? #d1d1d6 : #333333;
+    out property <color> accent: is-dark ? #4cc2ff : #2546c7;
+    out property <color> accent-fg: is-dark ? #000000 : #ffffff;
+    out property <color> danger: is-dark ? #f87171 : #b91c1c;
+    out property <color> warning: is-dark ? #fbbf24 : #d97706;
+    out property <color> success: is-dark ? #4ade80 : #16a34a;
+}

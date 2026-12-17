@@ -1,0 +1,147 @@
+import { AppTheme } from "theme.slint";
+
+export struct KeycapData {
+    code: string,
+    label_normal: string,
+    label_shift: string,
+    width_units: float,
+    is_modifier: bool,
+    primary_glyph: string,
+    hint_normal: string,
+    hint_shift: string,
+    hint_alt: string,
+    is_selected: bool,
+    is_pressed: bool,
+    is_link_key: bool,
+    is_altgr_active: bool,
+}
+
+export component Keycap inherits TouchArea {
+    in property <KeycapData> data;
+    in property <length> unit-width: 56px;
+    in property <length> key-height: 54px;
+    in property <bool> compact: false;
+
+    callback key-clicked(string);
+
+    property <length> uniform-font-size: compact ? 11px : 14px;
+    property <bool> is-right-aligned-mod: data.code == "Backspace" || data.code == "Enter" || data.code == "ShiftRight" || data.code == "ControlRight";
+    property <bool> is-left-aligned-mod: data.code == "Tab" || data.code == "CapsLock" || data.code == "ShiftLeft" || data.code == "ControlLeft";
+    property <bool> is-altgr-key: data.code == "AltRight";
+
+    width: unit-width * data.width_units;
+    height: key-height;
+    mouse-cursor: (!data.is_modifier || is-altgr-key) ? pointer : default;
+
+    clicked => {
+        if (!data.is_modifier || is-altgr-key) {
+            key-clicked(data.code);
+        }
+    }
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        border-radius: 5px;
+        border-width: 1px;
+        border-color: data.is_pressed ? AppTheme.accent
+            : is-altgr-key ? (data.is_altgr_active ? AppTheme.accent : #b4b9f8)
+            : AppTheme.border-control;
+        background: data.is_pressed ? AppTheme.bg-keycap-pressed
+            : data.is_selected ? AppTheme.bg-keycap-selected
+            : (root.has-hover && (!data.is_modifier || is-altgr-key)) ? AppTheme.bg-keycap-hover
+            : is-altgr-key ? AppTheme.bg-keycap
+            : data.is_modifier ? AppTheme.bg-keycap-modifier
+            : AppTheme.bg-keycap;
+
+        if data.is_modifier : Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: transparent;
+
+            Text {
+                x: is-left-aligned-mod ? 10px : is-right-aligned-mod ? 4px : 4px;
+                y: 0px;
+                width: is-left-aligned-mod ? parent.width - 14px : is-right-aligned-mod ? parent.width - 14px : parent.width - 8px;
+                height: parent.height;
+                text: data.label_normal;
+                font-family: "Kalpurush";
+                font-size: uniform-font-size;
+                font-weight: 400;
+                color: is-altgr-key ? AppTheme.accent : AppTheme.text-primary;
+                horizontal-alignment: is-left-aligned-mod ? left : is-right-aligned-mod ? right : center;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            if is-altgr-key : Rectangle {
+                x: parent.width - 10px;
+                y: 5px;
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background: data.is_altgr_active ? AppTheme.accent : #c7cbf7;
+            }
+        }
+
+        if !data.is_modifier : Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: transparent;
+
+            // Top-left US label (same uniform font size)
+            Text {
+                x: 6px;
+                y: 4px;
+                text: data.label_shift != data.label_normal ? data.label_shift : data.label_normal;
+                font-family: "Kalpurush";
+                font-size: uniform-font-size;
+                font-weight: 400;
+                color: AppTheme.text-primary;
+            }
+
+            // Bottom-left US label when punctuation/number differs from shift (same uniform font size)
+            if data.label_shift != data.label_normal : Text {
+                x: 6px;
+                y: parent.height - (compact ? 17px : 21px);
+                text: data.label_normal;
+                font-family: "Kalpurush";
+                font-size: uniform-font-size;
+                font-weight: 400;
+                color: AppTheme.text-primary;
+            }
+
+            // Top-right Shift Bengali glyph (same uniform font size)
+            if data.hint_shift != "" : Text {
+                x: parent.width - 30px;
+                y: 4px;
+                width: 24px;
+                text: data.hint_shift == "\u{200D}" ? "J" : data.hint_shift == "\u{200C}" ? "NJ" : data.hint_shift;
+                font-family: "Kalpurush";
+                font-size: uniform-font-size;
+                font-weight: 400;
+                color: (data.hint_shift == "\u{200D}" || data.hint_shift == "\u{200C}") ? AppTheme.accent : AppTheme.danger;
+                horizontal-alignment: right;
+            }
+
+            // Bottom-right Normal / Active Layer Bengali glyph (same uniform font size)
+            Text {
+                x: parent.width - 30px;
+                y: parent.height - (compact ? 17px : 21px);
+                width: 24px;
+                text: data.primary_glyph == "\u{200D}" ? "J" : data.primary_glyph == "\u{200C}" ? "NJ" : data.primary_glyph;
+                font-family: "Kalpurush";
+                font-size: uniform-font-size;
+                font-weight: 400;
+                color: (data.primary_glyph == "\u{200D}" || data.primary_glyph == "\u{200C}") ? AppTheme.accent : AppTheme.danger;
+                horizontal-alignment: right;
+            }
+        }
+    }
+}

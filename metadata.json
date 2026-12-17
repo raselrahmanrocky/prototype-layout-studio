@@ -1,0 +1,6 @@
+{
+  "name": "Avro Layout Studio",
+  "description": "Dual-mode Bangla fixed keyboard layout studio, live simulator, and Pure Rust + Slint desktop workspace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

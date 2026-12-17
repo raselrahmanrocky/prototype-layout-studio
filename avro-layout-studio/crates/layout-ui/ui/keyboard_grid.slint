@@ -1,0 +1,89 @@
+import { Keycap, KeycapData } from "keycap.slint";
+import { AppTheme } from "theme.slint";
+
+export component KeyboardGrid inherits Rectangle {
+    in property <[KeycapData]> row0;
+    in property <[KeycapData]> row1;
+    in property <[KeycapData]> row2;
+    in property <[KeycapData]> row3;
+    in property <[KeycapData]> row4;
+
+    callback key-clicked(string);
+
+    property <length> inner-width: max(self.width - 12px, 440px);
+    property <length> unit-w: (inner-width - 13 * 3px) / 15.0;
+    property <length> key-h: clamp(unit-w * 0.90, 38px, 56px);
+    property <bool> is-compact: unit-w < 44px;
+
+    background: AppTheme.is-dark ? #1e1e20 : #eeeeee;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: AppTheme.border-subtle;
+    min-height: key-h * 5 + 24px;
+
+    VerticalLayout {
+        padding: 6px;
+        spacing: 3px;
+        alignment: center;
+
+        HorizontalLayout {
+            spacing: 3px;
+            alignment: center;
+            for k in root.row0 : Keycap {
+                data: k;
+                unit-width: root.unit-w;
+                key-height: root.key-h;
+                compact: root.is-compact;
+                key-clicked(code) => { root.key-clicked(code); }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 3px;
+            alignment: center;
+            for k in root.row1 : Keycap {
+                data: k;
+                unit-width: root.unit-w;
+                key-height: root.key-h;
+                compact: root.is-compact;
+                key-clicked(code) => { root.key-clicked(code); }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 3px;
+            alignment: center;
+            for k in root.row2 : Keycap {
+                data: k;
+                unit-width: root.unit-w;
+                key-height: root.key-h;
+                compact: root.is-compact;
+                key-clicked(code) => { root.key-clicked(code); }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 3px;
+            alignment: center;
+            for k in root.row3 : Keycap {
+                data: k;
+                unit-width: root.unit-w;
+                key-height: root.key-h;
+                compact: root.is-compact;
+                key-clicked(code) => { root.key-clicked(code); }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 3px;
+            alignment: center;
+            for k in root.row4 : Keycap {
+                data: k;
+                unit-width: root.unit-w;
+                key-height: root.key-h;
+                compact: root.is-compact;
+                key-clicked(code) => { root.key-clicked(code); }
+            }
+        }
+    }
+}

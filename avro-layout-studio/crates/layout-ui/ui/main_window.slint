@@ -1,0 +1,397 @@
+import { Button, ComboBox, ScrollView } from "std-widgets.slint";
+import { AppTheme } from "theme.slint";
+import { KeycapData } from "keycap.slint";
+import { KeyboardGrid } from "keyboard_grid.slint";
+import { EditorSidebar, SequenceItem } from "editor_sidebar.slint";
+import { LivePreview } from "live_preview.slint";
+
+export { AppTheme, KeycapData, SequenceItem }
+
+export component MainWindow inherits Window {
+    title: "Avro Layout Studio";
+    default-font-family: "Kalpurush";
+    preferred-width: 1280px;
+    preferred-height: 820px;
+    min-width: 680px;
+    min-height: 560px;
+    background: AppTheme.bg-window;
+
+    in-out property <bool> editor-mode: true;
+    in-out property <int> active-layer: 0; // 0..5
+    in-out property <string> selected-preset-name: "National (Jatiya)";
+    in property <[string]> preset-names: [];
+    in property <string> status-message: "";
+
+    in property <[KeycapData]> row0: [];
+    in property <[KeycapData]> row1: [];
+    in property <[KeycapData]> row2: [];
+    in property <[KeycapData]> row3: [];
+    in property <[KeycapData]> row4: [];
+
+    in property <string> viewer-inspector-text: "Press any physical key to inspect mapping & Unicode codepoint";
+
+    in-out property <string> selected-key-code: "";
+    in-out property <string> selected-key-label: "";
+    in-out property <int> focused-layer-index: 0;
+    in-out property <string> layer-normal: "";
+    in-out property <string> layer-shift: "";
+    in-out property <string> layer-altgr: "";
+    in-out property <string> layer-shift-altgr: "";
+    in-out property <string> layer-link-normal: "";
+    in-out property <string> layer-link-shift: "";
+
+    in property <[SequenceItem]> sequences: [];
+    in-out property <bool> hide-single-keys: false;
+    in-out property <string> sequence-filter: "";
+    in-out property <string> new-seq-keys: "";
+    in-out property <string> new-seq-output: "";
+    in-out property <string> new-seq-comment: "";
+    in-out property <bool> new-seq-regex: false;
+
+    in-out property <string> link-key-code: "KeyG";
+    in-out property <bool> rule-pre-base-vowel: true;
+    in-out property <bool> rule-compound-vowels: true;
+    in-out property <bool> rule-vowel-composition: true;
+    in-out property <bool> rule-reph: true;
+    in-out property <bool> rule-chandrabindu: true;
+
+    in-out property <string> trig-e-kaar: "";
+    in-out property <string> trig-i-kaar: "";
+    in-out property <string> trig-oi-kaar: "";
+    in-out property <string> trig-aa-kaar: "";
+    in-out property <string> trig-au-kaar: "";
+    in-out property <string> trig-reph: "";
+    in-out property <string> trig-hasanta: "";
+
+    in-out property <string> meta-name: "";
+    in-out property <string> meta-version: "";
+    in-out property <string> meta-developer: "";
+    in-out property <string> meta-comment: "";
+    in property <string> validation-summary: "";
+
+    in-out property <string> preview-text: "";
+    in property <string> last-codepoint: "";
+    in property <bool> link-armed: false;
+    in property <string> active-rules-label: "";
+
+    callback new-blank-layout();
+    callback preset-selected(string);
+    callback open-layout();
+    callback save-layout();
+    callback export-obk-layout();
+    callback set-layer(int);
+    callback toggle-altgr();
+    callback key-clicked(string);
+    callback global-key-pressed(string, bool, bool, bool);
+    callback global-key-released(string, bool, bool);
+    callback update-key-layer(int, string);
+    callback clear-selected-key();
+    callback deselect-key();
+    callback insert-helper-char(string);
+    callback add-sequence();
+    callback toggle-sequence-regex(int);
+    callback delete-sequence(int);
+    callback update-behaviors();
+    callback update-metadata();
+    callback preview-key-pressed(string, bool, bool);
+    callback clear-preview();
+    callback copy-preview();
+
+    property <bool> is-wide: root.width >= 1040px;
+
+    global-focus := FocusScope {
+        key-pressed(event) => {
+            if (event.modifiers.control && (event.text == "s" || event.text == "S")) {
+                root.save-layout();
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "o" || event.text == "O")) {
+                root.open-layout();
+                return accept;
+            }
+            if (event.modifiers.alt && (event.text == "g" || event.text == "G")) {
+                root.toggle-altgr();
+                return accept;
+            }
+            if (event.text == Key.Escape) {
+                root.deselect-key();
+                return accept;
+            }
+            if (event.text == Key.Tab) {
+                root.set-layer(mod(root.active-layer + 1, 6));
+                return accept;
+            }
+            root.global-key-pressed(event.text, event.modifiers.shift, event.modifiers.alt, event.modifiers.control);
+            return reject;
+        }
+        key-released(event) => {
+            root.global-key-released(event.text, event.modifiers.shift, event.modifiers.alt);
+            return reject;
+        }
+    }
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 10px;
+
+        // Top Toolbar
+        Rectangle {
+            background: AppTheme.bg-card;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: AppTheme.border-subtle;
+            height: toolbar-col.preferred-height;
+
+            toolbar-col := VerticalLayout {
+                padding: 8px;
+                spacing: 8px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: space-between;
+
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Button { text: "New"; clicked => { root.new-blank-layout(); } }
+                        ComboBox {
+                            model: root.preset-names;
+                            current-value <=> root.selected-preset-name;
+                            selected(val) => { root.preset-selected(val); }
+                        }
+                        Button { text: "Open"; clicked => { root.open-layout(); } }
+                        Button { text: "Save"; primary: true; clicked => { root.save-layout(); } }
+                        Button { text: "Export OBK"; clicked => { root.export-obk-layout(); } }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Button {
+                            text: (root.active-layer == 2 || root.active-layer == 3) ? "AltGr Mode" : "Normal Mode";
+                            primary: root.active-layer == 2 || root.active-layer == 3;
+                            clicked => { root.toggle-altgr(); }
+                        }
+                        Button {
+                            text: "Viewer Mode";
+                            primary: !root.editor-mode;
+                            clicked => { root.editor-mode = false; }
+                        }
+                        Button {
+                            text: "Editor Mode";
+                            primary: root.editor-mode;
+                            clicked => { root.editor-mode = true; }
+                        }
+                        ComboBox {
+                            model: ["Theme: Auto", "Theme: Light", "Theme: Dark"];
+                            current-index: AppTheme.theme-mode;
+                            selected => { AppTheme.set-theme(self.current-index); }
+                        }
+                    }
+                }
+
+                // Layer switcher strip
+                HorizontalLayout {
+                    spacing: 4px;
+                    for layer-name[idx] in ["Normal", "Shift", "AltGr", "Shift+AltGr", "Link+Normal", "Link+Shift"] : Button {
+                        text: layer-name;
+                        primary: root.active-layer == idx;
+                        horizontal-stretch: 1;
+                        clicked => { root.set-layer(idx); }
+                    }
+                }
+            }
+        }
+
+        // Responsive Workspace Body
+        if root.is-wide : HorizontalLayout {
+            spacing: 12px;
+            vertical-stretch: 1;
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 10px;
+
+                KeyboardGrid {
+                    row0: root.row0;
+                    row1: root.row1;
+                    row2: root.row2;
+                    row3: root.row3;
+                    row4: root.row4;
+                    key-clicked(code) => { root.key-clicked(code); }
+                }
+
+                if !root.editor-mode : Rectangle {
+                    background: AppTheme.bg-card;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: AppTheme.border-subtle;
+                    height: 40px;
+
+                    Text {
+                        x: 12px;
+                        y: 0px;
+                        width: parent.width - 24px;
+                        height: parent.height;
+                        text: root.viewer-inspector-text;
+                        font-family: "Kalpurush";
+                        font-size: 13px;
+                        color: AppTheme.text-primary;
+                        vertical-alignment: center;
+                    }
+                }
+
+                LivePreview {
+                    vertical-stretch: 1;
+                    preview-text <=> root.preview-text;
+                    last-codepoint: root.last-codepoint;
+                    link-armed: root.link-armed;
+                    active-rules-label: root.active-rules-label;
+                    preview-key-pressed(k, s, a) => { root.preview-key-pressed(k, s, a); }
+                    clear-preview => { root.clear-preview(); }
+                    copy-preview => { root.copy-preview(); }
+                }
+            }
+
+            if root.editor-mode : EditorSidebar {
+                width: 360px;
+                selected-key-code: root.selected-key-code;
+                selected-key-label: root.selected-key-label;
+                focused-layer-index <=> root.focused-layer-index;
+                layer-normal <=> root.layer-normal;
+                layer-shift <=> root.layer-shift;
+                layer-altgr <=> root.layer-altgr;
+                layer-shift-altgr <=> root.layer-shift-altgr;
+                layer-link-normal <=> root.layer-link-normal;
+                layer-link-shift <=> root.layer-link-shift;
+                sequences: root.sequences;
+                hide-single-keys <=> root.hide-single-keys;
+                sequence-filter <=> root.sequence-filter;
+                new-seq-keys <=> root.new-seq-keys;
+                new-seq-output <=> root.new-seq-output;
+                new-seq-comment <=> root.new-seq-comment;
+                new-seq-regex <=> root.new-seq-regex;
+                link-key-code <=> root.link-key-code;
+                rule-pre-base-vowel <=> root.rule-pre-base-vowel;
+                rule-compound-vowels <=> root.rule-compound-vowels;
+                rule-vowel-composition <=> root.rule-vowel-composition;
+                rule-reph <=> root.rule-reph;
+                rule-chandrabindu <=> root.rule-chandrabindu;
+                trig-e-kaar <=> root.trig-e-kaar;
+                trig-i-kaar <=> root.trig-i-kaar;
+                trig-oi-kaar <=> root.trig-oi-kaar;
+                trig-aa-kaar <=> root.trig-aa-kaar;
+                trig-au-kaar <=> root.trig-au-kaar;
+                trig-reph <=> root.trig-reph;
+                trig-hasanta <=> root.trig-hasanta;
+                meta-name <=> root.meta-name;
+                meta-version <=> root.meta-version;
+                meta-developer <=> root.meta-developer;
+                meta-comment <=> root.meta-comment;
+                validation-summary: root.validation-summary;
+                update-key-layer(idx, val) => { root.update-key-layer(idx, val); }
+                clear-selected-key => { root.clear-selected-key(); }
+                deselect-key => { root.deselect-key(); }
+                insert-helper-char(ch) => { root.insert-helper-char(ch); }
+                add-sequence => { root.add-sequence(); }
+                toggle-sequence-regex(idx) => { root.toggle-sequence-regex(idx); }
+                delete-sequence(idx) => { root.delete-sequence(idx); }
+                update-behaviors => { root.update-behaviors(); }
+                update-metadata => { root.update-metadata(); }
+            }
+        }
+
+        // Narrow/Compact Responsive Stack (< 1040px)
+        if !root.is-wide : ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding-right: 18px;
+                spacing: 10px;
+
+                KeyboardGrid {
+                    row0: root.row0;
+                    row1: root.row1;
+                    row2: root.row2;
+                    row3: root.row3;
+                    row4: root.row4;
+                    key-clicked(code) => { root.key-clicked(code); }
+                }
+
+                if !root.editor-mode : Rectangle {
+                    background: AppTheme.bg-card;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: AppTheme.border-subtle;
+                    height: 40px;
+
+                    Text {
+                        x: 12px;
+                        y: 0px;
+                        width: parent.width - 24px;
+                        height: parent.height;
+                        text: root.viewer-inspector-text;
+                        font-family: "Kalpurush";
+                        font-size: 12px;
+                        color: AppTheme.text-primary;
+                        vertical-alignment: center;
+                    }
+                }
+
+                LivePreview {
+                    preview-text <=> root.preview-text;
+                    last-codepoint: root.last-codepoint;
+                    link-armed: root.link-armed;
+                    active-rules-label: root.active-rules-label;
+                    preview-key-pressed(k, s, a) => { root.preview-key-pressed(k, s, a); }
+                    clear-preview => { root.clear-preview(); }
+                    copy-preview => { root.copy-preview(); }
+                }
+
+                if root.editor-mode : EditorSidebar {
+                    min-height: 420px;
+                    selected-key-code: root.selected-key-code;
+                    selected-key-label: root.selected-key-label;
+                    focused-layer-index <=> root.focused-layer-index;
+                    layer-normal <=> root.layer-normal;
+                    layer-shift <=> root.layer-shift;
+                    layer-altgr <=> root.layer-altgr;
+                    layer-shift-altgr <=> root.layer-shift-altgr;
+                    layer-link-normal <=> root.layer-link-normal;
+                    layer-link-shift <=> root.layer-link-shift;
+                    sequences: root.sequences;
+                    hide-single-keys <=> root.hide-single-keys;
+                    sequence-filter <=> root.sequence-filter;
+                    new-seq-keys <=> root.new-seq-keys;
+                    new-seq-output <=> root.new-seq-output;
+                    new-seq-comment <=> root.new-seq-comment;
+                    new-seq-regex <=> root.new-seq-regex;
+                    link-key-code <=> root.link-key-code;
+                    rule-pre-base-vowel <=> root.rule-pre-base-vowel;
+                    rule-compound-vowels <=> root.rule-compound-vowels;
+                    rule-vowel-composition <=> root.rule-vowel-composition;
+                    rule-reph <=> root.rule-reph;
+                    rule-chandrabindu <=> root.rule-chandrabindu;
+                    trig-e-kaar <=> root.trig-e-kaar;
+                    trig-i-kaar <=> root.trig-i-kaar;
+                    trig-oi-kaar <=> root.trig-oi-kaar;
+                    trig-aa-kaar <=> root.trig-aa-kaar;
+                    trig-au-kaar <=> root.trig-au-kaar;
+                    trig-reph <=> root.trig-reph;
+                    trig-hasanta <=> root.trig-hasanta;
+                    meta-name <=> root.meta-name;
+                    meta-version <=> root.meta-version;
+                    meta-developer <=> root.meta-developer;
+                    meta-comment <=> root.meta-comment;
+                    validation-summary: root.validation-summary;
+                    update-key-layer(idx, val) => { root.update-key-layer(idx, val); }
+                    clear-selected-key => { root.clear-selected-key(); }
+                    deselect-key => { root.deselect-key(); }
+                    insert-helper-char(ch) => { root.insert-helper-char(ch); }
+                    add-sequence => { root.add-sequence(); }
+                    toggle-sequence-regex(idx) => { root.toggle-sequence-regex(idx); }
+                    delete-sequence(idx) => { root.delete-sequence(idx); }
+                    update-behaviors => { root.update-behaviors(); }
+                    update-metadata => { root.update-metadata(); }
+                }
+            }
+        }
+    }
+}

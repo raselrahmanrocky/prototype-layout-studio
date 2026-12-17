@@ -1,0 +1,112 @@
+import { Button } from "std-widgets.slint";
+import { AppTheme } from "theme.slint";
+
+export component LivePreview inherits Rectangle {
+    in-out property <string> preview-text: "";
+    in property <string> last-codepoint: "";
+    in property <bool> link-armed: false;
+    in property <string> active-rules-label: "";
+
+    callback preview-key-pressed(string, bool, bool);
+    callback clear-preview();
+    callback copy-preview();
+
+    background: AppTheme.bg-card;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: preview-focus.has-focus ? AppTheme.accent : AppTheme.border-subtle;
+    min-height: 118px;
+
+    preview-focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Backspace) {
+                root.preview-key-pressed("Backspace", event.modifiers.shift, event.modifiers.alt);
+                return accept;
+            }
+            if (event.text == Key.Return) {
+                root.preview-key-pressed("Enter", event.modifiers.shift, event.modifiers.alt);
+                return accept;
+            }
+            if (!event.modifiers.control && !event.modifiers.meta && event.text != "") {
+                root.preview-key-pressed(event.text, event.modifiers.shift, event.modifiers.alt);
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: "Live Preview Simulator";
+                font-size: 13px;
+                font-weight: 600;
+                color: AppTheme.text-primary;
+                vertical-alignment: center;
+            }
+            if root.link-armed : Text {
+                text: "Link Armed";
+                font-size: 11px;
+                font-weight: 600;
+                color: AppTheme.warning;
+                vertical-alignment: center;
+            }
+            Text {
+                text: root.active-rules-label;
+                font-size: 11px;
+                color: AppTheme.text-secondary;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if root.last-codepoint != "" : Text {
+                text: root.last-codepoint;
+                font-size: 11px;
+                color: AppTheme.accent;
+                vertical-alignment: center;
+            }
+            Button {
+                text: "Copy";
+                clicked => { root.copy-preview(); }
+            }
+            Button {
+                text: "Clear";
+                clicked => { root.clear-preview(); }
+            }
+        }
+
+        TouchArea {
+            vertical-stretch: 1;
+            min-height: 58px;
+            clicked => { preview-focus.focus(); }
+
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                border-radius: 6px;
+                border-width: 1px;
+                border-color: preview-focus.has-focus ? AppTheme.accent : AppTheme.border-control;
+                background: AppTheme.bg-subtle;
+
+                Text {
+                    x: 10px;
+                    y: 8px;
+                    width: parent.width - 20px;
+                    height: parent.height - 16px;
+                    text: root.preview-text == "" ? "Click here and type with your physical keyboard to test rules & sequences live..." : root.preview-text;
+                    font-family: "Kalpurush";
+                    font-size: root.preview-text == "" ? 12px : 16px;
+                    color: root.preview-text == "" ? AppTheme.text-secondary : AppTheme.text-primary;
+                    wrap: word-wrap;
+                    vertical-alignment: top;
+                }
+            }
+        }
+    }
+}
