@@ -8,6 +8,7 @@ interface KeyboardGridProps {
   activeLayer: KeyLayer;
   selectedKey: string | null;
   pressedKeys: Set<string>;
+  preventFocusSteal?: boolean;
   onKeyClick: (code: string) => void;
 }
 
@@ -52,6 +53,7 @@ export const KeyboardGrid: React.FC<KeyboardGridProps> = ({
   activeLayer,
   selectedKey,
   pressedKeys,
+  preventFocusSteal = false,
   onKeyClick,
 }) => {
   const isAltGrActive = activeLayer === 'altgr' || activeLayer === 'shift_altgr';
@@ -84,6 +86,7 @@ export const KeyboardGrid: React.FC<KeyboardGridProps> = ({
                   isLinkKey={doc.behaviors.link_key === keyDef.code}
                   isAltGrActive={isAltGrActive}
                   isShiftActive={isShiftActive}
+                  preventFocusSteal={preventFocusSteal}
                   onSelect={onKeyClick}
                 />
               ))}

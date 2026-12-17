@@ -1,30 +1,71 @@
-import React, { useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Copy, RotateCcw, Check } from 'lucide-react';
 import type { LayoutDocument } from '../core/schema';
 
 interface LivePreviewProps {
   doc: LayoutDocument;
   text: string;
+  cursorTarget: { pos: number; version: number } | null;
+  textareaRef?: React.RefObject<HTMLTextAreaElement | null>;
   lastCodepoint: string;
   linkArmed: boolean;
   isFocused: boolean;
   onFocusChange: (focused: boolean) => void;
-  onSimulatorKey: (keyCode: string, shift: boolean, altgr: boolean) => void;
+  onSimulatorKey: (
+    keyCode: string,
+    shift: boolean,
+    altgr: boolean,
+    selStart: number,
+    selEnd: number
+  ) => void;
+  onDirectTextChange: (newText: string, selStart: number) => void;
   onClear: () => void;
 }
+
+const NATIVE_PASSTHROUGH_KEYS = new Set([
+  'Tab',
+  'Escape',
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+  'Shift',
+  'Control',
+  'Alt',
+  'AltGraph',
+  'Meta',
+  'CapsLock',
+]);
 
 export const LivePreview: React.FC<LivePreviewProps> = ({
   doc,
   text,
+  cursorTarget,
+  textareaRef: externalRef,
   lastCodepoint,
   linkArmed,
   isFocused,
   onFocusChange,
   onSimulatorKey,
+  onDirectTextChange,
   onClear,
 }) => {
   const [copied, setCopied] = useState(false);
-  const areaRef = useRef<HTMLDivElement>(null);
+  const internalRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = externalRef ?? internalRef;
+
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!el || !cursorTarget) return;
+    if (document.activeElement === el) {
+      const clamped = Math.max(0, Math.min(cursorTarget.pos, el.value.length));
+      el.setSelectionRange(clamped, clamped);
+    }
+  }, [cursorTarget, text, textareaRef]);
 
   const activeRules = [
     doc.behaviors.pre_base_vowel_reordering && 'Pre-base',
@@ -36,27 +77,43 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
     .filter(Boolean)
     .join(' · ');
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.ctrlKey || e.metaKey) return;
-    if (e.key === 'Tab' || e.key === 'Escape') return;
-    if (['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock'].includes(e.key)) {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    const altgr = e.getModifierState('AltGraph') || (e.altKey && e.ctrlKey);
+    // Allow Ctrl+A, Ctrl+C, Ctrl+V, Ctrl+X, Ctrl+Z, Ctrl+Arrows etc. natively
+    if ((e.ctrlKey || e.metaKey) && !altgr) return;
+    if (NATIVE_PASSTHROUGH_KEYS.has(e.key)) return;
+
+    const el = e.currentTarget;
+    const selStart = el.selectionStart ?? text.length;
+    const selEnd = el.selectionEnd ?? text.length;
+
+    if (e.key === 'Backspace') {
+      e.preventDefault();
+      e.stopPropagation();
+      onSimulatorKey('Backspace', e.shiftKey, altgr, selStart, selEnd);
       return;
     }
-
-    e.preventDefault();
-    e.stopPropagation();
-
-    const altgr = e.getModifierState('AltGraph') || (e.altKey && e.ctrlKey);
-    if (e.key === 'Backspace') {
-      onSimulatorKey('Backspace', e.shiftKey, altgr);
+    if (e.key === 'Delete') {
+      e.preventDefault();
+      e.stopPropagation();
+      onSimulatorKey('Delete', e.shiftKey, altgr, selStart, selEnd);
       return;
     }
     if (e.key === 'Enter') {
-      onSimulatorKey('Enter', e.shiftKey, altgr);
+      e.preventDefault();
+      e.stopPropagation();
+      onSimulatorKey('Enter', e.shiftKey, altgr, selStart, selEnd);
       return;
     }
+
+    if (e.key.length > 1 && e.key !== 'Dead') {
+      return;
+    }
+
     if (e.code) {
-      onSimulatorKey(e.code, e.shiftKey, altgr);
+      e.preventDefault();
+      e.stopPropagation();
+      onSimulatorKey(e.code, e.shiftKey, altgr, selStart, selEnd);
     }
   };
 
@@ -105,7 +162,10 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
           </button>
           <button
             type="button"
-            onClick={onClear}
+            onClick={() => {
+              onClear();
+              textareaRef.current?.focus();
+            }}
             className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -114,29 +174,25 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
         </div>
       </div>
 
-      <div
-        ref={areaRef}
-        tabIndex={0}
-        role="textbox"
+      <textarea
+        ref={textareaRef}
+        rows={3}
+        value={text}
+        spellCheck={false}
         aria-label="Live Preview Typing Area"
+        placeholder="Click here and type with your physical keyboard (or click virtual keys) to test Bengali rules and sequences in real time..."
         onFocus={() => onFocusChange(true)}
         onBlur={() => onFocusChange(false)}
         onKeyDown={handleKeyDown}
-        onClick={() => areaRef.current?.focus()}
-        className={`font-bengali min-h-[84px] w-full cursor-text rounded-lg border px-3 py-2.5 text-base whitespace-pre-wrap outline-none transition-colors ${
+        onChange={(e) =>
+          onDirectTextChange(e.target.value, e.target.selectionStart ?? e.target.value.length)
+        }
+        className={`font-bengali block min-h-[84px] w-full resize-y rounded-lg border px-3 py-2.5 text-base text-slate-900 placeholder:text-xs placeholder:text-slate-500 outline-none transition-colors dark:text-neutral-100 dark:placeholder:text-neutral-400 ${
           isFocused
             ? 'border-sky-600 bg-white ring-2 ring-sky-600/20 dark:border-sky-400 dark:bg-neutral-950 dark:ring-sky-400/20'
             : 'border-slate-300 bg-slate-50 dark:border-neutral-700 dark:bg-neutral-950'
         }`}
-      >
-        {text ? (
-          <span className="text-slate-900 dark:text-neutral-100">{text}</span>
-        ) : (
-          <span className="text-xs text-slate-500 dark:text-neutral-400">
-            Click here and type with your physical keyboard (or click virtual keys) to test Bengali rules and sequences in real time...
-          </span>
-        )}
-      </div>
+      />
     </section>
   );
 };

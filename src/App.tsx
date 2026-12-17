@@ -39,6 +39,7 @@ export default function App() {
 
   const [previewFocused, setPreviewFocused] = useState(false);
   const [previewText, setPreviewText] = useState('');
+  const [cursorTarget, setCursorTarget] = useState<{ pos: number; version: number } | null>(null);
   const [lastCodepoint, setLastCodepoint] = useState('');
   const [linkArmed, setLinkArmed] = useState(false);
   const [viewerInspector, setViewerInspector] = useState(
@@ -47,6 +48,9 @@ export default function App() {
   const [notice, setNotice] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const previewTextRef = useRef(previewText);
+  previewTextRef.current = previewText;
   const engineRef = useRef<SimulatorEngine>(new SimulatorEngine(doc));
 
   useEffect(() => {
@@ -145,11 +149,25 @@ export default function App() {
     });
   }, []);
 
-  const handleSimulatorKey = useCallback((keyCode: string, shift: boolean, altgr: boolean) => {
-    const res = engineRef.current.processKey(keyCode, shift, altgr);
-    setPreviewText(res.text);
-    setLastCodepoint(res.codepoints);
-    setLinkArmed(res.linkArmed);
+  const handleSimulatorKey = useCallback(
+    (keyCode: string, shift: boolean, altgr: boolean, selStart?: number, selEnd?: number) => {
+      const current = previewTextRef.current;
+      const start = selStart ?? current.length;
+      const end = selEnd ?? start;
+      const res = engineRef.current.processKeyAtRange(current, start, end, keyCode, shift, altgr);
+      setPreviewText(res.text);
+      setCursorTarget((prev) => ({ pos: res.cursorPos, version: (prev?.version ?? 0) + 1 }));
+      setLastCodepoint(res.codepoints);
+      setLinkArmed(res.linkArmed);
+    },
+    []
+  );
+
+  const handleDirectTextChange = useCallback((newText: string, selStart: number) => {
+    engineRef.current.syncText(newText, selStart);
+    setPreviewText(newText);
+    setLastCodepoint('');
+    setLinkArmed(false);
   }, []);
 
   // Global keyboard shortcuts & Viewer Mode real-time physical keyboard sync
@@ -324,7 +342,10 @@ export default function App() {
     if (previewFocused) {
       const shift = activeLayer === 'shift' || activeLayer === 'shift_altgr' || activeLayer === 'link_shift';
       const altgr = activeLayer === 'altgr' || activeLayer === 'shift_altgr';
-      handleSimulatorKey(code, shift, altgr);
+      const el = previewTextareaRef.current;
+      const selStart = el?.selectionStart ?? previewText.length;
+      const selEnd = el?.selectionEnd ?? previewText.length;
+      handleSimulatorKey(code, shift, altgr, selStart, selEnd);
       return;
     }
     setSelectedKey(code);
@@ -524,6 +545,7 @@ export default function App() {
                   activeLayer={activeLayer}
                   selectedKey={editorMode ? selectedKey : null}
                   pressedKeys={pressedKeys}
+                  preventFocusSteal={previewFocused}
                   onKeyClick={handleKeyClick}
                 />
 
@@ -541,14 +563,18 @@ export default function App() {
                 <LivePreview
                   doc={doc}
                   text={previewText}
+                  cursorTarget={cursorTarget}
+                  textareaRef={previewTextareaRef}
                   lastCodepoint={lastCodepoint}
                   linkArmed={linkArmed}
                   isFocused={previewFocused}
                   onFocusChange={setPreviewFocused}
                   onSimulatorKey={handleSimulatorKey}
+                  onDirectTextChange={handleDirectTextChange}
                   onClear={() => {
                     engineRef.current.clear();
                     setPreviewText('');
+                    setCursorTarget((prev) => ({ pos: 0, version: (prev?.version ?? 0) + 1 }));
                     setLastCodepoint('');
                     setLinkArmed(false);
                   }}

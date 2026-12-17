@@ -71,6 +71,13 @@ impl SimulatorEngine {
         self.link_armed
     }
 
+    pub fn sync_text(&mut self, new_text: &str) {
+        self.buffer = new_text.to_string();
+        self.pending_pre_vowel = None;
+        self.link_armed = false;
+        self.history.clear();
+    }
+
     pub fn pending_pre_vowel(&self) -> Option<char> {
         self.pending_pre_vowel
     }

@@ -11,6 +11,7 @@ interface KeycapProps {
   isLinkKey: boolean;
   isAltGrActive: boolean;
   isShiftActive: boolean;
+  preventFocusSteal?: boolean;
   onSelect: (code: string) => void;
 }
 
@@ -36,6 +37,7 @@ export const Keycap: React.FC<KeycapProps> = ({
   isPressed,
   isAltGrActive,
   isShiftActive,
+  preventFocusSteal = false,
   onSelect,
 }) => {
   const primaryRaw = mapping ? mapping[activeLayer] : '';
@@ -88,6 +90,7 @@ export const Keycap: React.FC<KeycapProps> = ({
       <button
         type="button"
         style={flexStyle}
+        onMouseDown={(e) => e.preventDefault()}
         onClick={() => onSelect(keyDef.code)}
         className={`relative flex h-11 sm:h-12 md:h-[54px] min-w-0 cursor-pointer items-center rounded-[5px] border shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors duration-100 select-none focus-visible:outline-2 focus-visible:outline-indigo-600 ${alignClass} ${uniformFont} ${
           isPressed
@@ -115,6 +118,9 @@ export const Keycap: React.FC<KeycapProps> = ({
     <button
       type="button"
       style={flexStyle}
+      onMouseDown={(e) => {
+        if (preventFocusSteal) e.preventDefault();
+      }}
       onClick={() => onSelect(keyDef.code)}
       className={`relative flex h-11 sm:h-12 md:h-[54px] min-w-0 flex-col justify-between rounded-[5px] border px-1.5 py-1.5 text-left shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors duration-100 select-none focus-visible:outline-2 focus-visible:outline-indigo-600 ${
         isPressed

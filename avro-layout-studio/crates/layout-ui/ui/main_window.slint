@@ -94,6 +94,7 @@ export component MainWindow inherits Window {
     callback update-behaviors();
     callback update-metadata();
     callback preview-key-pressed(string, bool, bool);
+    callback preview-edited(string);
     callback clear-preview();
     callback copy-preview();
 
@@ -226,6 +227,7 @@ export component MainWindow inherits Window {
                     link-armed: root.link-armed;
                     active-rules-label: root.active-rules-label;
                     preview-key-pressed(k, s, a) => { root.preview-key-pressed(k, s, a); }
+                    preview-edited(txt) => { root.preview-edited(txt); }
                     clear-preview => { root.clear-preview(); }
                     copy-preview => { root.copy-preview(); }
                 }
@@ -322,6 +324,7 @@ export component MainWindow inherits Window {
                     link-armed: root.link-armed;
                     active-rules-label: root.active-rules-label;
                     preview-key-pressed(k, s, a) => { root.preview-key-pressed(k, s, a); }
+                    preview-edited(txt) => { root.preview-edited(txt); }
                     clear-preview => { root.clear-preview(); }
                     copy-preview => { root.copy-preview(); }
                 }

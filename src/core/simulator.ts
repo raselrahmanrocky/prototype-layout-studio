@@ -60,9 +60,11 @@ function formatStrokeToken(keyCode: string, shift: boolean, altgr: boolean): str
 export class SimulatorEngine {
   private doc: LayoutDocument;
   private buffer = '';
+  private suffix = '';
   private pendingPreVowel: string | null = null;
   private linkArmed = false;
   private history: HistoryEntry[] = [];
+  private lastCursorPos = 0;
 
   constructor(doc: LayoutDocument) {
     this.doc = doc;
@@ -75,17 +77,86 @@ export class SimulatorEngine {
 
   clear() {
     this.buffer = '';
+    this.suffix = '';
     this.pendingPreVowel = null;
     this.linkArmed = false;
     this.history = [];
+    this.lastCursorPos = 0;
+  }
+
+  getPrefixText(): string {
+    return this.pendingPreVowel ? `${this.buffer}${this.pendingPreVowel}` : this.buffer;
   }
 
   getText(): string {
-    return this.pendingPreVowel ? `${this.buffer}${this.pendingPreVowel}` : this.buffer;
+    return `${this.getPrefixText()}${this.suffix}`;
+  }
+
+  getCursorPos(): number {
+    return this.getPrefixText().length;
   }
 
   isLinkArmed(): boolean {
     return this.linkArmed;
+  }
+
+  syncText(newText: string, cursorPos = newText.length) {
+    const clamped = Math.max(0, Math.min(cursorPos, newText.length));
+    this.buffer = newText.slice(0, clamped);
+    this.suffix = newText.slice(clamped);
+    this.pendingPreVowel = null;
+    this.linkArmed = false;
+    this.history = [];
+    this.lastCursorPos = clamped;
+  }
+
+  processKeyAtRange(
+    fullText: string,
+    selStart: number,
+    selEnd: number,
+    keyCode: string,
+    shift: boolean,
+    altgr: boolean
+  ): EngineStepResult & { cursorPos: number } {
+    const start = Math.max(0, Math.min(selStart, fullText.length));
+    const end = Math.max(start, Math.min(selEnd, fullText.length));
+
+    if (start !== end) {
+      this.buffer = fullText.slice(0, start);
+      this.suffix = fullText.slice(end);
+      this.pendingPreVowel = null;
+      this.linkArmed = false;
+      this.history = [];
+      this.lastCursorPos = start;
+
+      if (keyCode === 'Backspace' || keyCode === 'Delete') {
+        return { ...this.buildResult('', 'normal'), cursorPos: this.getCursorPos() };
+      }
+    } else {
+      if (fullText !== this.getText() || start !== this.lastCursorPos) {
+        this.buffer = fullText.slice(0, start);
+        this.suffix = fullText.slice(start);
+        this.pendingPreVowel = null;
+        this.linkArmed = false;
+        this.history = [];
+        this.lastCursorPos = start;
+      }
+
+      if (keyCode === 'Delete') {
+        this.linkArmed = false;
+        const suffixChars = Array.from(this.suffix);
+        if (suffixChars.length > 0) {
+          suffixChars.shift();
+          this.suffix = suffixChars.join('');
+        }
+        this.lastCursorPos = this.getCursorPos();
+        return { ...this.buildResult('', 'normal'), cursorPos: this.lastCursorPos };
+      }
+    }
+
+    const res = this.processKey(keyCode, shift, altgr);
+    this.lastCursorPos = this.getCursorPos();
+    return { ...res, cursorPos: this.lastCursorPos };
   }
 
   processKey(keyCode: string, shift: boolean, altgr: boolean): EngineStepResult {

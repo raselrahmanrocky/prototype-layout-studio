@@ -667,6 +667,19 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         let w = window.as_weak();
         let st = state.clone();
+        window.on_preview_edited(move |txt| {
+            let mut s = st.borrow_mut();
+            s.simulator.sync_text(txt.as_str());
+            if let Some(win) = w.upgrade() {
+                win.set_last_codepoint(SharedString::default());
+                win.set_link_armed(false);
+            }
+        });
+    }
+
+    {
+        let w = window.as_weak();
+        let st = state.clone();
         window.on_clear_preview(move || {
             let mut s = st.borrow_mut();
             s.simulator.clear();
