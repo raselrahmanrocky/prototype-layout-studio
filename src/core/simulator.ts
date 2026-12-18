@@ -1,3 +1,4 @@
+import { strokeTokenToCompactChar, compactCharToStrokeToken } from './bornoJson';
 import type { KeyLayer, KeySequence, LayoutDocument } from './schema';
 
 const HASANTA = '\u09CD';
@@ -11,6 +12,29 @@ const AU_KAAR = '\u09CC';
 const AU_LENGTH_MARK = '\u09D7';
 const I_KAAR = '\u09BF';
 
+const BENGALI_CHAR_RE = /[\u0980-\u09FF]/;
+const REGEX_SYNTAX_CHARS = new Set([
+  '(',
+  ')',
+  '[',
+  ']',
+  '.',
+  '*',
+  '+',
+  '?',
+  '^',
+  '$',
+  '|',
+  '{',
+  '}',
+  '-',
+  ':',
+  '=',
+  '<',
+  '>',
+  '!',
+]);
+
 export interface EngineStepResult {
   text: string;
   lastOutput: string;
@@ -23,6 +47,12 @@ export interface EngineStepResult {
 interface HistoryEntry {
   strokeToken: string;
   emittedLenChars: number;
+}
+
+interface WordStroke {
+  strokeToken: string;
+  compactKey: string | null;
+  directValue: string | null;
 }
 
 function isPreBaseVowel(ch: string): boolean {
@@ -57,6 +87,85 @@ function formatStrokeToken(keyCode: string, shift: boolean, altgr: boolean): str
   return keyCode;
 }
 
+function extractRegexKeyChars(pattern: string): Set<string> {
+  const chars = new Set<string>();
+  let inQuantifier = false;
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i];
+    if (ch === '\\' && i + 1 < pattern.length) {
+      const next = pattern[i + 1];
+      i += 1;
+      if (next === 'u' && i + 4 < pattern.length) {
+        i += 4;
+        continue;
+      }
+      if (next === 'x' && i + 2 < pattern.length) {
+        i += 2;
+        continue;
+      }
+      if (!/[dDwWsSbBnrtfvu0pP]/.test(next)) {
+        const token = compactCharToStrokeToken(next);
+        if (token !== next || /^[a-zA-Z0-9]$/.test(next)) {
+          chars.add(next);
+        }
+      }
+      continue;
+    }
+    if (ch === '$' && i + 1 < pattern.length && /[0-9]/.test(pattern[i + 1])) {
+      i += 1;
+      continue;
+    }
+    if (ch === '{') {
+      inQuantifier = true;
+      continue;
+    }
+    if (ch === '}') {
+      inQuantifier = false;
+      continue;
+    }
+    if (inQuantifier) continue;
+    if (REGEX_SYNTAX_CHARS.has(ch)) continue;
+    if (ch.charCodeAt(0) < 0x80) {
+      chars.add(ch);
+    }
+  }
+  return chars;
+}
+
+function safeRegexOutput(pattern: string, output: string): string {
+  return pattern.includes('(') ? output : output.replace(/\$\d/g, '');
+}
+
+function applyRegexRule(input: string, pattern: string, output: string, globalMode: boolean): string {
+  try {
+    const targetPattern = globalMode
+      ? pattern
+      : pattern.endsWith('$')
+        ? pattern
+        : `${pattern}$`;
+    const re = new RegExp(targetPattern, globalMode ? 'g' : '');
+    if (re.test(input)) {
+      re.lastIndex = 0;
+      return input.replace(re, safeRegexOutput(pattern, output));
+    }
+  } catch {
+    // Ignore invalid user regex during live typing
+  }
+  return input;
+}
+
+function splitWordContext(prefix: string): { base: string; carry: string } {
+  const chars = Array.from(prefix);
+  let cut = chars.length;
+  while (cut > 0 && !/\s/.test(chars[cut - 1])) {
+    cut -= 1;
+  }
+  return {
+    base: chars.slice(0, cut).join(''),
+    carry: chars.slice(cut).join(''),
+  };
+}
+
 export class SimulatorEngine {
   private doc: LayoutDocument;
   private buffer = '';
@@ -65,6 +174,11 @@ export class SimulatorEngine {
   private linkArmed = false;
   private history: HistoryEntry[] = [];
   private lastCursorPos = 0;
+
+  // Hybrid Borno regex word tracking
+  private wordBaseBuffer = '';
+  private wordCarryPrefix = '';
+  private wordStrokes: WordStroke[] = [];
 
   constructor(doc: LayoutDocument) {
     this.doc = doc;
@@ -82,6 +196,9 @@ export class SimulatorEngine {
     this.linkArmed = false;
     this.history = [];
     this.lastCursorPos = 0;
+    this.wordBaseBuffer = '';
+    this.wordCarryPrefix = '';
+    this.wordStrokes = [];
   }
 
   getPrefixText(): string {
@@ -108,6 +225,10 @@ export class SimulatorEngine {
     this.linkArmed = false;
     this.history = [];
     this.lastCursorPos = clamped;
+    const { base, carry } = splitWordContext(this.buffer);
+    this.wordBaseBuffer = base;
+    this.wordCarryPrefix = carry;
+    this.wordStrokes = [];
   }
 
   processKeyAtRange(
@@ -122,24 +243,13 @@ export class SimulatorEngine {
     const end = Math.max(start, Math.min(selEnd, fullText.length));
 
     if (start !== end) {
-      this.buffer = fullText.slice(0, start);
-      this.suffix = fullText.slice(end);
-      this.pendingPreVowel = null;
-      this.linkArmed = false;
-      this.history = [];
-      this.lastCursorPos = start;
-
+      this.syncText(fullText.slice(0, start) + fullText.slice(end), start);
       if (keyCode === 'Backspace' || keyCode === 'Delete') {
         return { ...this.buildResult('', 'normal'), cursorPos: this.getCursorPos() };
       }
     } else {
       if (fullText !== this.getText() || start !== this.lastCursorPos) {
-        this.buffer = fullText.slice(0, start);
-        this.suffix = fullText.slice(start);
-        this.pendingPreVowel = null;
-        this.linkArmed = false;
-        this.history = [];
-        this.lastCursorPos = start;
+        this.syncText(fullText, start);
       }
 
       if (keyCode === 'Delete') {
@@ -170,6 +280,9 @@ export class SimulatorEngine {
       this.linkArmed = false;
       this.buffer += ' ';
       this.history.push({ strokeToken: 'Space', emittedLenChars: 1 });
+      this.wordBaseBuffer = this.buffer;
+      this.wordCarryPrefix = '';
+      this.wordStrokes = [];
       return this.buildResult(' ', 'normal');
     }
 
@@ -178,7 +291,14 @@ export class SimulatorEngine {
       this.linkArmed = false;
       this.buffer += '\n';
       this.history.push({ strokeToken: 'Enter', emittedLenChars: 1 });
+      this.wordBaseBuffer = this.buffer;
+      this.wordCarryPrefix = '';
+      this.wordStrokes = [];
       return this.buildResult('\n', 'normal');
+    }
+
+    if (this.hasHybridBornoRegexes()) {
+      return this.processKeyBornoHybrid(keyCode, shift, altgr);
     }
 
     const isLinkKey = Boolean(this.doc.behaviors.link_key) && keyCode === this.doc.behaviors.link_key;
@@ -205,6 +325,7 @@ export class SimulatorEngine {
         });
         this.applySequences();
         this.applyOrthographicRules();
+        this.syncWordTailFromBuffer();
         return this.buildResult(linkChar, 'normal');
       }
 
@@ -236,6 +357,7 @@ export class SimulatorEngine {
 
         this.applySequences();
         this.applyOrthographicRules();
+        this.syncWordTailFromBuffer();
         return this.buildResult(`${linkNormal}${targetCh}`, fallbackLayer);
       }
     }
@@ -250,8 +372,323 @@ export class SimulatorEngine {
 
     this.applySequences();
     this.applyOrthographicRules();
+    this.syncWordTailFromBuffer();
 
     return this.buildResult(resolved, activeLayer);
+  }
+
+  private hasHybridBornoRegexes(): boolean {
+    for (const seq of this.doc.sequences) {
+      if (!seq.enabled || !seq.is_regex || !seq.pattern) continue;
+      if (extractRegexKeyChars(seq.pattern).size > 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private processKeyBornoHybrid(keyCode: string, shift: boolean, altgr: boolean): EngineStepResult {
+    const isLinkKey = Boolean(this.doc.behaviors.link_key) && keyCode === this.doc.behaviors.link_key;
+
+    if (isLinkKey && !this.linkArmed && !altgr && !shift) {
+      this.linkArmed = true;
+      return this.buildResult('', 'altgr');
+    }
+
+    const strokeToken = formatStrokeToken(keyCode, shift, altgr);
+    let activeLayer: KeyLayer = 'normal';
+    let lastOut = '';
+
+    if (this.linkArmed) {
+      this.linkArmed = false;
+
+      if (isLinkKey && !shift) {
+        const linkCompact = strokeTokenToCompactChar(keyCode);
+        this.wordStrokes.push({
+          strokeToken: keyCode,
+          compactKey: linkCompact || null,
+          directValue: null,
+        });
+        this.wordStrokes.push({
+          strokeToken: keyCode,
+          compactKey: linkCompact || null,
+          directValue: null,
+        });
+        activeLayer = 'normal';
+        lastOut = this.doc.keymap[keyCode]?.normal ?? '';
+      } else {
+        const targetMapping = this.doc.keymap[keyCode];
+        const linkVal = targetMapping
+          ? shift
+            ? targetMapping.shift_altgr || targetMapping.link_shift || ''
+            : targetMapping.altgr || targetMapping.link_normal || ''
+          : '';
+
+        if (linkVal) {
+          this.wordStrokes.push({
+            strokeToken: formatStrokeToken(keyCode, shift, true),
+            compactKey: null,
+            directValue: linkVal,
+          });
+          activeLayer = shift ? 'shift_altgr' : 'altgr';
+          lastOut = linkVal;
+        } else {
+          const linkKeyCode = this.doc.behaviors.link_key;
+          const linkCompact = strokeTokenToCompactChar(linkKeyCode);
+          this.wordStrokes.push({
+            strokeToken: linkKeyCode,
+            compactKey: linkCompact || null,
+            directValue: null,
+          });
+          const compact = strokeTokenToCompactChar(formatStrokeToken(keyCode, shift, false));
+          this.wordStrokes.push({
+            strokeToken: formatStrokeToken(keyCode, shift, false),
+            compactKey: compact || null,
+            directValue: null,
+          });
+          activeLayer = shift ? 'shift' : 'normal';
+          lastOut = `${this.doc.keymap[linkKeyCode]?.normal ?? ''}${
+            this.resolveSingleStroke(keyCode, shift, false)
+          }`;
+        }
+      }
+    } else if (altgr) {
+      const { value, layer } = this.resolveMapping(keyCode, shift, true);
+      this.wordStrokes.push({
+        strokeToken,
+        compactKey: null,
+        directValue: value,
+      });
+      activeLayer = layer;
+      lastOut = value;
+    } else {
+      activeLayer = shift ? 'shift' : 'normal';
+      const compact = strokeTokenToCompactChar(strokeToken);
+      this.wordStrokes.push({
+        strokeToken,
+        compactKey: compact || null,
+        directValue: null,
+      });
+      lastOut = this.resolveSingleStroke(keyCode, shift, false);
+    }
+
+    const evaluatedWord = this.evaluateBornoWord();
+    this.pendingPreVowel = null;
+    this.buffer = `${this.wordBaseBuffer}${evaluatedWord}`;
+    return this.buildResult(lastOut || evaluatedWord.slice(-1), activeLayer);
+  }
+
+  private resolveSingleStroke(keyCode: string, shift: boolean, altgr: boolean): string {
+    return this.resolveMapping(keyCode, shift, altgr).value;
+  }
+
+  private strokeTokenToCodeAndShift(strokeToken: string): { keyCode: string; shift: boolean } {
+    if (strokeToken.startsWith('Shift+')) {
+      return { keyCode: strokeToken.slice(6), shift: true };
+    }
+    return { keyCode: strokeToken, shift: false };
+  }
+
+  private evaluateBornoWord(): string {
+    // Identify ASCII trigger chars referenced by mixed Bangla+ASCII regex rules
+    const mixedDeferredChars = new Set<string>();
+    const pureAsciiRegexes: KeySequence[] = [];
+    const mixedOrBanglaRegexes: KeySequence[] = [];
+    const pureBanglaRegexes: KeySequence[] = [];
+
+    for (const seq of this.doc.sequences) {
+      if (!seq.enabled || !seq.is_regex || !seq.pattern) continue;
+      const hasBengali = BENGALI_CHAR_RE.test(seq.pattern);
+      const asciiChars = extractRegexKeyChars(seq.pattern);
+      if (!hasBengali && asciiChars.size > 0) {
+        pureAsciiRegexes.push(seq);
+      } else {
+        mixedOrBanglaRegexes.push(seq);
+        if (hasBengali && asciiChars.size > 0) {
+          for (const ch of asciiChars) mixedDeferredChars.add(ch);
+        } else if (hasBengali && asciiChars.size === 0) {
+          pureBanglaRegexes.push(seq);
+        }
+      }
+    }
+
+    // Track tokens as raw segments or resolved segments
+    interface EvalSegment {
+      rawChar: string | null;
+      text: string;
+      deferred?: { keyCode: string; shift: boolean };
+    }
+
+    const segments: EvalSegment[] = [];
+    const strokes = this.wordStrokes;
+    let i = 0;
+
+    while (i < strokes.length) {
+      // 1. Check non-regex KeySequence rules (longest match first)
+      let bestSeq: KeySequence | null = null;
+      for (const seq of this.doc.sequences) {
+        if (!seq.enabled || seq.is_regex || seq.keys.length === 0) continue;
+        if (i + seq.keys.length <= strokes.length) {
+          const matches = seq.keys.every((k, offset) => strokes[i + offset].strokeToken === k);
+          if (matches && (!bestSeq || seq.keys.length > bestSeq.keys.length)) {
+            bestSeq = seq;
+          }
+        }
+      }
+
+      if (bestSeq) {
+        segments.push({ rawChar: null, text: bestSeq.output });
+        i += bestSeq.keys.length;
+        continue;
+      }
+
+      const st = strokes[i];
+
+      // 2. If direct AltGr / Link-resolved stroke
+      if (st.directValue !== null) {
+        segments.push({ rawChar: null, text: st.directValue });
+        i += 1;
+        continue;
+      }
+
+      const { keyCode, shift } = this.strokeTokenToCodeAndShift(st.strokeToken);
+      const compact = st.compactKey;
+
+      segments.push({
+        rawChar: compact,
+        text: '',
+        deferred: { keyCode, shift },
+      });
+      i += 1;
+    }
+
+    // Run pure-ASCII regex rules on contiguous raw-char segments (e.g., `gg` with is_regex=true)
+    if (pureAsciiRegexes.length > 0) {
+      let rawStream = '';
+      const rawMap: { segIdx: number; offset: number }[] = [];
+      for (let idx = 0; idx < segments.length; idx++) {
+        const seg = segments[idx];
+        if (seg.rawChar && seg.rawChar.length === 1) {
+          rawMap.push({ segIdx: idx, offset: rawStream.length });
+          rawStream += seg.rawChar;
+        }
+      }
+      if (rawStream) {
+        let updatedRaw = rawStream;
+        for (const seq of pureAsciiRegexes) {
+          updatedRaw = applyRegexRule(updatedRaw, seq.pattern, seq.output, true);
+        }
+        if (updatedRaw !== rawStream) {
+          // Re-run only if pure-ASCII regex actually transformed raw stream:
+          // splice transformed result into segments cleanly when whole raw segment run matched
+          const newSegments: EvalSegment[] = [];
+          let pos = 0;
+          while (pos < segments.length) {
+            if (!segments[pos].rawChar) {
+              newSegments.push(segments[pos]);
+              pos += 1;
+              continue;
+            }
+            let runEnd = pos;
+            let runStr = '';
+            while (runEnd < segments.length && segments[runEnd].rawChar) {
+              runStr += segments[runEnd].rawChar;
+              runEnd += 1;
+            }
+            let replaced = runStr;
+            for (const seq of pureAsciiRegexes) {
+              replaced = applyRegexRule(replaced, seq.pattern, seq.output, true);
+            }
+            if (replaced === runStr) {
+              for (let k = pos; k < runEnd; k++) newSegments.push(segments[k]);
+            } else {
+              for (const ch of Array.from(replaced)) {
+                const isDeferred = mixedDeferredChars.has(ch);
+                if (isDeferred) {
+                  const tok = compactCharToStrokeToken(ch);
+                  const parsed = this.strokeTokenToCodeAndShift(tok);
+                  newSegments.push({ rawChar: ch, text: '', deferred: parsed });
+                } else {
+                  const tok = compactCharToStrokeToken(ch);
+                  const parsed = this.strokeTokenToCodeAndShift(tok);
+                  const mapped =
+                    tok !== ch || /^[a-zA-Z0-9]$/.test(ch)
+                      ? this.resolveSingleStroke(parsed.keyCode, parsed.shift, false)
+                      : ch;
+                  newSegments.push({ rawChar: null, text: mapped || ch });
+                }
+              }
+            }
+            pos = runEnd;
+          }
+          segments.splice(0, segments.length, ...newSegments);
+        }
+      }
+    }
+
+    // 3. Convert non-deferred single strokes immediately; leave mixed-regex trigger chars raw
+    const deferredTokenMap = new Map<string, string>();
+    let assembled = this.wordCarryPrefix;
+
+    for (const seg of segments) {
+      if (!seg.deferred) {
+        assembled += seg.text;
+        continue;
+      }
+      const ch = seg.rawChar;
+      if (ch && mixedDeferredChars.has(ch)) {
+        if (!deferredTokenMap.has(ch)) {
+          deferredTokenMap.set(
+            ch,
+            this.resolveSingleStroke(seg.deferred.keyCode, seg.deferred.shift, false)
+          );
+        }
+        assembled += ch;
+      } else {
+        assembled += this.resolveSingleStroke(seg.deferred.keyCode, seg.deferred.shift, false);
+      }
+    }
+
+    // 4. Run mixed Bangla+ASCII regexes & pure-Bangla regexes in order
+    for (const seq of mixedOrBanglaRegexes) {
+      assembled = applyRegexRule(assembled, seq.pattern, seq.output, true);
+    }
+
+    // 5. Resolve any remaining unconsumed deferred ASCII tokens to their Bangla mappings
+    if (deferredTokenMap.size > 0) {
+      for (const [rawCh, mapped] of deferredTokenMap.entries()) {
+        if (assembled.includes(rawCh)) {
+          assembled = assembled.split(rawCh).join(mapped);
+        }
+      }
+    }
+
+    // 6. Re-run purely-Bangla regexes (in case step 5 exposed a vowel sign like `া` for `ঁ([া])`)
+    for (const seq of pureBanglaRegexes) {
+      assembled = applyRegexRule(assembled, seq.pattern, seq.output, true);
+    }
+
+    // 7. Apply enabled orthographic behaviors
+    const savedBuffer = this.buffer;
+    this.buffer = assembled;
+    if (this.doc.behaviors.pre_base_vowel_reordering) {
+      // Reorder trailing <pre-base vowel><consonant cluster> when not already placed by a regex
+      this.buffer = this.buffer.replace(
+        /([\u09BF\u09C7\u09C8])([\u0995-\u09B9\u09DC\u09DD\u09DF\u09CE](?:\u09CD[\u0995-\u09B9\u09DC\u09DD\u09DF\u09CE])*)/g,
+        '$2$1'
+      );
+    }
+    this.applyOrthographicRules();
+    const finalWord = this.buffer;
+    this.buffer = savedBuffer;
+
+    return finalWord;
+  }
+
+  private syncWordTailFromBuffer() {
+    const { base, carry } = splitWordContext(this.buffer);
+    this.wordBaseBuffer = base;
+    this.wordCarryPrefix = carry;
   }
 
   private resolveMapping(keyCode: string, shift: boolean, altgr: boolean): { value: string; layer: KeyLayer } {
@@ -387,15 +824,7 @@ export class SimulatorEngine {
 
     for (const seq of this.doc.sequences) {
       if (!seq.enabled || !seq.is_regex || !seq.pattern) continue;
-      try {
-        const anchored = seq.pattern.endsWith('$') ? seq.pattern : `${seq.pattern}$`;
-        const re = new RegExp(anchored);
-        if (re.test(this.buffer)) {
-          this.buffer = this.buffer.replace(re, seq.output);
-        }
-      } catch {
-        // Ignore invalid user regex during live typing
-      }
+      this.buffer = applyRegexRule(this.buffer, seq.pattern, seq.output, false);
     }
   }
 
@@ -468,6 +897,10 @@ export class SimulatorEngine {
         this.history.pop();
       }
     }
+    const { base, carry } = splitWordContext(this.buffer);
+    this.wordBaseBuffer = base;
+    this.wordCarryPrefix = carry;
+    this.wordStrokes = [];
   }
 
   private popChars(count: number) {

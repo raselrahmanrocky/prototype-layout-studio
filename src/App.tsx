@@ -11,6 +11,7 @@ import { KeyboardGrid } from './components/KeyboardGrid';
 import { LivePreview } from './components/LivePreview';
 import { RustSourceExplorer } from './components/RustSourceExplorer';
 import { findPhysicalKey } from './core/keys';
+import { toBornoJson } from './core/bornoJson';
 import { toOpenBanglaJson } from './core/openbangla';
 import { BUNDLED_PRESETS, clonePreset, parseLayoutJson } from './core/presets';
 import {
@@ -116,6 +117,32 @@ export default function App() {
     a.click();
     URL.revokeObjectURL(url);
     setNotice({ kind: 'info', text: `Exported OpenBangla v2 JSON (${doc.meta.name})` });
+  }, [doc]);
+
+  const handleExportBornoJson = useCallback(() => {
+    if (hasBlockingErrors(doc)) {
+      const firstErr = validateDocument(doc).find((i) => i.severity === 'error');
+      setNotice({
+        kind: 'error',
+        text: firstErr ? firstErr.message : 'Fix validation errors before exporting.',
+      });
+      return;
+    }
+    const bornoObj = toBornoJson(doc);
+    const blob = new Blob([JSON.stringify(bornoObj, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const slug =
+      (doc.meta.name || 'custom_layout')
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, '_')
+        .replace(/[^a-z0-9_]/g, '') || 'custom_layout';
+    a.href = url;
+    a.download = `${slug}.bornolayout`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setNotice({ kind: 'info', text: `Exported Borno layout (${slug}.bornolayout)` });
   }, [doc]);
 
   const handleOpenClick = useCallback(() => {
@@ -407,7 +434,7 @@ export default function App() {
       <input
         ref={fileInputRef}
         type="file"
-        accept=".json,application/json"
+        accept=".json,.bornolayout,application/json"
         onChange={handleFileImport}
         className="hidden"
       />
@@ -503,6 +530,15 @@ export default function App() {
                   >
                     <Save className="h-3.5 w-3.5" />
                     Export OBK
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleExportBornoJson}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    Export Borno
                   </button>
                 </div>
 

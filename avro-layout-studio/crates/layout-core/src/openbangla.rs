@@ -176,11 +176,17 @@ pub fn from_openbangla_json(json: &str) -> Result<LayoutDocument, serde_json::Er
     Ok(doc)
 }
 
-/// Auto-detects either Studio Schema v1 JSON or OpenBangla Layout Editor v2 JSON.
+/// Auto-detects Studio Schema v1 JSON, OpenBangla Layout Editor v2 JSON, or Borno JSON.
 pub fn parse_any_layout_json(json: &str) -> Result<LayoutDocument, serde_json::Error> {
     let val: serde_json::Value = serde_json::from_str(json)?;
     if val.get("info").is_some() && val.get("layout").is_some() {
         from_openbangla_json(json)
+    } else if val.get("schema_version").is_none()
+        && (val.get("user_mappings").is_some()
+            || val.get("user_sequences").is_some()
+            || val.get("rules").is_some())
+    {
+        crate::borno::from_borno_json(json)
     } else {
         LayoutDocument::from_json_str(json)
     }

@@ -1,0 +1,923 @@
+{
+  "name": "Layout_aac6bd",
+  "type": "fixed",
+  "version": "2026.12.17",
+  "link_key": "g",
+  "behaviors": {
+    "compound_vowels": true,
+    "vowel_compose": true,
+    "reph": true,
+    "chandrabindu_fix": true,
+    "pre_kar_reorder": true
+  },
+  "rules": [
+    {
+      "input": "\\$",
+      "output": "৳",
+      "isRegex": true
+    },
+    {
+      "input": "&",
+      "output": "ঁ",
+      "isRegex": true
+    },
+    {
+      "input": "\\\\",
+      "output": "ৎ",
+      "isRegex": true
+    },
+    {
+      "input": "\\|",
+      "output": "ঃ",
+      "isRegex": true
+    },
+    {
+      "input": "gg",
+      "output": "্‌",
+      "isRegex": true
+    },
+    {
+      "input": "Ff",
+      "output": "আ",
+      "isRegex": true
+    },
+    {
+      "input": "sz",
+      "output": "্রু",
+      "isRegex": true
+    },
+    {
+      "input": "Sz",
+      "output": "্রূ",
+      "isRegex": true
+    },
+    {
+      "input": "sZ",
+      "output": "্যু",
+      "isRegex": true
+    },
+    {
+      "input": "SZ",
+      "output": "্যূ",
+      "isRegex": true
+    },
+    {
+      "input": "g~",
+      "output": "~",
+      "isRegex": true
+    },
+    {
+      "input": "g1",
+      "output": "৴",
+      "isRegex": true
+    },
+    {
+      "input": "g!",
+      "output": "ঀ",
+      "isRegex": true
+    },
+    {
+      "input": "g2",
+      "output": "৵",
+      "isRegex": true
+    },
+    {
+      "input": "g3",
+      "output": "৶",
+      "isRegex": true
+    },
+    {
+      "input": "g#",
+      "output": "ঽ",
+      "isRegex": true
+    },
+    {
+      "input": "g4",
+      "output": "৷",
+      "isRegex": true
+    },
+    {
+      "input": "g\\$",
+      "output": "৲",
+      "isRegex": true
+    },
+    {
+      "input": "g5",
+      "output": "৸",
+      "isRegex": true
+    },
+    {
+      "input": "g%",
+      "output": "ৄ",
+      "isRegex": true
+    },
+    {
+      "input": "g6",
+      "output": "ৠ",
+      "isRegex": true
+    },
+    {
+      "input": "g\\^",
+      "output": "ৠ",
+      "isRegex": true
+    },
+    {
+      "input": "g7",
+      "output": "৺",
+      "isRegex": true
+    },
+    {
+      "input": "g&",
+      "output": "ৼ",
+      "isRegex": true
+    },
+    {
+      "input": "g8",
+      "output": "ৡ",
+      "isRegex": true
+    },
+    {
+      "input": "g\\*",
+      "output": "ৣ",
+      "isRegex": true
+    },
+    {
+      "input": "g9",
+      "output": "ঌ",
+      "isRegex": true
+    },
+    {
+      "input": "g\\(",
+      "output": "ৢ",
+      "isRegex": true
+    },
+    {
+      "input": "g0",
+      "output": "৹",
+      "isRegex": true
+    },
+    {
+      "input": "g\\)",
+      "output": "৽",
+      "isRegex": true
+    },
+    {
+      "input": "g-",
+      "output": "×",
+      "isRegex": true
+    },
+    {
+      "input": "g_",
+      "output": "÷",
+      "isRegex": true
+    },
+    {
+      "input": "ga",
+      "output": "ঋ",
+      "isRegex": true
+    },
+    {
+      "input": "gs",
+      "output": "উ",
+      "isRegex": true
+    },
+    {
+      "input": "gS",
+      "output": "ঊ",
+      "isRegex": true
+    },
+    {
+      "input": "gd",
+      "output": "ই",
+      "isRegex": true
+    },
+    {
+      "input": "gD",
+      "output": "ঈ",
+      "isRegex": true
+    },
+    {
+      "input": "gf",
+      "output": "আ",
+      "isRegex": true
+    },
+    {
+      "input": "gG",
+      "output": "॥",
+      "isRegex": true
+    },
+    {
+      "input": "gx",
+      "output": "ো",
+      "isRegex": true
+    },
+    {
+      "input": "gX",
+      "output": "ঔ",
+      "isRegex": true
+    },
+    {
+      "input": "gc",
+      "output": "এ",
+      "isRegex": true
+    },
+    {
+      "input": "gC",
+      "output": "ঐ",
+      "isRegex": true
+    },
+    {
+      "input": "g,",
+      "output": "ৰ",
+      "isRegex": true
+    },
+    {
+      "input": "g\\.",
+      "output": "ৱ",
+      "isRegex": true
+    },
+    {
+      "input": "~",
+      "output": "”",
+      "isRegex": true
+    },
+    {
+      "input": "`",
+      "output": "`",
+      "isRegex": true
+    },
+    {
+      "input": "1",
+      "output": "১",
+      "isRegex": true
+    },
+    {
+      "input": "2",
+      "output": "২",
+      "isRegex": true
+    },
+    {
+      "input": "3",
+      "output": "৩",
+      "isRegex": true
+    },
+    {
+      "input": "\\$",
+      "output": "৳",
+      "isRegex": true
+    },
+    {
+      "input": "4",
+      "output": "৪",
+      "isRegex": true
+    },
+    {
+      "input": "5",
+      "output": "৫",
+      "isRegex": true
+    },
+    {
+      "input": "6",
+      "output": "৬",
+      "isRegex": true
+    },
+    {
+      "input": "&",
+      "output": "ঁ",
+      "isRegex": true
+    },
+    {
+      "input": "7",
+      "output": "৭",
+      "isRegex": true
+    },
+    {
+      "input": "8",
+      "output": "৮",
+      "isRegex": true
+    },
+    {
+      "input": "9",
+      "output": "৯",
+      "isRegex": true
+    },
+    {
+      "input": "0",
+      "output": "০",
+      "isRegex": true
+    },
+    {
+      "input": "Q",
+      "output": "ং",
+      "isRegex": true
+    },
+    {
+      "input": "q",
+      "output": "ঙ",
+      "isRegex": true
+    },
+    {
+      "input": "W",
+      "output": "য়",
+      "isRegex": true
+    },
+    {
+      "input": "w",
+      "output": "য",
+      "isRegex": true
+    },
+    {
+      "input": "E",
+      "output": "ঢ",
+      "isRegex": true
+    },
+    {
+      "input": "e",
+      "output": "ড",
+      "isRegex": true
+    },
+    {
+      "input": "R",
+      "output": "ফ",
+      "isRegex": true
+    },
+    {
+      "input": "r",
+      "output": "প",
+      "isRegex": true
+    },
+    {
+      "input": "T",
+      "output": "ঠ",
+      "isRegex": true
+    },
+    {
+      "input": "t",
+      "output": "ট",
+      "isRegex": true
+    },
+    {
+      "input": "Y",
+      "output": "ছ",
+      "isRegex": true
+    },
+    {
+      "input": "y",
+      "output": "চ",
+      "isRegex": true
+    },
+    {
+      "input": "U",
+      "output": "ঝ",
+      "isRegex": true
+    },
+    {
+      "input": "u",
+      "output": "জ",
+      "isRegex": true
+    },
+    {
+      "input": "I",
+      "output": "ঞ",
+      "isRegex": true
+    },
+    {
+      "input": "i",
+      "output": "হ",
+      "isRegex": true
+    },
+    {
+      "input": "O",
+      "output": "ঘ",
+      "isRegex": true
+    },
+    {
+      "input": "o",
+      "output": "গ",
+      "isRegex": true
+    },
+    {
+      "input": "P",
+      "output": "ঢ়",
+      "isRegex": true
+    },
+    {
+      "input": "p",
+      "output": "ড়",
+      "isRegex": true
+    },
+    {
+      "input": "\\|",
+      "output": "ঃ",
+      "isRegex": true
+    },
+    {
+      "input": "\\\\\\\\",
+      "output": "ৎ",
+      "isRegex": true
+    },
+    {
+      "input": "a",
+      "output": "ৃ",
+      "isRegex": true
+    },
+    {
+      "input": "S",
+      "output": "ূ",
+      "isRegex": true
+    },
+    {
+      "input": "s",
+      "output": "ু",
+      "isRegex": true
+    },
+    {
+      "input": "D",
+      "output": "ী",
+      "isRegex": true
+    },
+    {
+      "input": "G",
+      "output": "।",
+      "isRegex": true
+    },
+    {
+      "input": "H",
+      "output": "ভ",
+      "isRegex": true
+    },
+    {
+      "input": "h",
+      "output": "ব",
+      "isRegex": true
+    },
+    {
+      "input": "J",
+      "output": "খ",
+      "isRegex": true
+    },
+    {
+      "input": "j",
+      "output": "ক",
+      "isRegex": true
+    },
+    {
+      "input": "K",
+      "output": "থ",
+      "isRegex": true
+    },
+    {
+      "input": "k",
+      "output": "ত",
+      "isRegex": true
+    },
+    {
+      "input": "L",
+      "output": "ধ",
+      "isRegex": true
+    },
+    {
+      "input": "l",
+      "output": "দ",
+      "isRegex": true
+    },
+    {
+      "input": "Z",
+      "output": "্য",
+      "isRegex": true
+    },
+    {
+      "input": "z",
+      "output": "্র",
+      "isRegex": true
+    },
+    {
+      "input": "x",
+      "output": "ও",
+      "isRegex": true
+    },
+    {
+      "input": "V",
+      "output": "ল",
+      "isRegex": true
+    },
+    {
+      "input": "v",
+      "output": "র",
+      "isRegex": true
+    },
+    {
+      "input": "B",
+      "output": "ণ",
+      "isRegex": true
+    },
+    {
+      "input": "b",
+      "output": "ন",
+      "isRegex": true
+    },
+    {
+      "input": "N",
+      "output": "ষ",
+      "isRegex": true
+    },
+    {
+      "input": "n",
+      "output": "স",
+      "isRegex": true
+    },
+    {
+      "input": "M",
+      "output": "শ",
+      "isRegex": true
+    },
+    {
+      "input": "m",
+      "output": "ম",
+      "isRegex": true
+    },
+    {
+      "input": "ঁ([া])",
+      "output": "$1ঁ",
+      "isRegex": true
+    },
+    {
+      "input": "([ািীুূৃেৈোৌ])্র",
+      "output": "্র$1",
+      "isRegex": true
+    },
+    {
+      "input": "([ািীুূৃেৈোৌ])্য",
+      "output": "্য$1",
+      "isRegex": true
+    },
+    {
+      "input": "f",
+      "output": "া",
+      "isRegex": true
+    },
+    {
+      "input": "X",
+      "output": "ৗ",
+      "isRegex": true
+    },
+    {
+      "input": "g",
+      "output": "্",
+      "isRegex": true
+    },
+    {
+      "input": "F",
+      "output": "অ",
+      "isRegex": true
+    }
+  ],
+  "user_mappings": {
+    "0": {
+      "normal": "০",
+      "altgr": "৹",
+      "shift_altgr": "৽"
+    },
+    "1": {
+      "normal": "১",
+      "altgr": "৴",
+      "shift_altgr": "ঀ"
+    },
+    "2": {
+      "normal": "২",
+      "altgr": "৵"
+    },
+    "3": {
+      "normal": "৩",
+      "altgr": "৶",
+      "shift_altgr": "ঽ"
+    },
+    "4": {
+      "normal": "৪",
+      "shift": "৳",
+      "altgr": "৷",
+      "shift_altgr": "৲"
+    },
+    "5": {
+      "normal": "৫",
+      "altgr": "৸",
+      "shift_altgr": "ৄ"
+    },
+    "6": {
+      "normal": "৬",
+      "altgr": "ৠ",
+      "shift_altgr": "ৠ"
+    },
+    "7": {
+      "normal": "৭",
+      "shift": "ঁ",
+      "altgr": "৺",
+      "shift_altgr": "ৼ"
+    },
+    "8": {
+      "normal": "৮",
+      "altgr": "ৡ",
+      "shift_altgr": "ৣ"
+    },
+    "9": {
+      "normal": "৯",
+      "altgr": "ঌ",
+      "shift_altgr": "ৢ"
+    },
+    "`": {
+      "normal": "`",
+      "shift": "”",
+      "shift_altgr": "~"
+    },
+    "-": {
+      "normal": "",
+      "altgr": "×",
+      "shift_altgr": "÷"
+    },
+    "=": {
+      "normal": ""
+    },
+    "\\": {
+      "normal": "ৎ",
+      "shift": "ঃ"
+    },
+    "q": {
+      "normal": "ঙ",
+      "shift": "ং"
+    },
+    "w": {
+      "normal": "য",
+      "shift": "য়"
+    },
+    "e": {
+      "normal": "ড",
+      "shift": "ঢ"
+    },
+    "r": {
+      "normal": "প",
+      "shift": "ফ"
+    },
+    "t": {
+      "normal": "ট",
+      "shift": "ঠ"
+    },
+    "y": {
+      "normal": "চ",
+      "shift": "ছ"
+    },
+    "u": {
+      "normal": "জ",
+      "shift": "ঝ"
+    },
+    "i": {
+      "normal": "হ",
+      "shift": "ঞ"
+    },
+    "o": {
+      "normal": "গ",
+      "shift": "ঘ"
+    },
+    "p": {
+      "normal": "ড়",
+      "shift": "ঢ়"
+    },
+    "a": {
+      "normal": "ৃ",
+      "shift": "র্",
+      "altgr": "ঋ"
+    },
+    "s": {
+      "normal": "ু",
+      "shift": "ূ",
+      "altgr": "উ",
+      "shift_altgr": "ঊ"
+    },
+    "d": {
+      "normal": "ি",
+      "shift": "ী",
+      "altgr": "ই",
+      "shift_altgr": "ঈ"
+    },
+    "f": {
+      "normal": "া",
+      "shift": "অ",
+      "altgr": "আ"
+    },
+    "g": {
+      "normal": "্",
+      "shift": "।",
+      "shift_altgr": "॥"
+    },
+    "h": {
+      "normal": "ব",
+      "shift": "ভ"
+    },
+    "j": {
+      "normal": "ক",
+      "shift": "খ"
+    },
+    "k": {
+      "normal": "ত",
+      "shift": "থ"
+    },
+    "l": {
+      "normal": "দ",
+      "shift": "ধ"
+    },
+    ";": {
+      "normal": ""
+    },
+    "'": {
+      "normal": ""
+    },
+    "z": {
+      "normal": "্র",
+      "shift": "্য"
+    },
+    "x": {
+      "normal": "ও",
+      "shift": "ৗ",
+      "altgr": "ো",
+      "shift_altgr": "ঔ"
+    },
+    "c": {
+      "normal": "ে",
+      "shift": "ৈ",
+      "altgr": "এ",
+      "shift_altgr": "ঐ"
+    },
+    "v": {
+      "normal": "র",
+      "shift": "ল"
+    },
+    "b": {
+      "normal": "ন",
+      "shift": "ণ"
+    },
+    "n": {
+      "normal": "স",
+      "shift": "ষ"
+    },
+    "m": {
+      "normal": "ম",
+      "shift": "শ"
+    },
+    ",": {
+      "normal": "",
+      "altgr": "ৰ"
+    },
+    ".": {
+      "normal": "",
+      "altgr": "ৱ"
+    },
+    "/": {
+      "normal": ""
+    }
+  },
+  "user_sequences": [
+    {
+      "input": "$",
+      "output": "৳",
+      "isRegex": false
+    },
+    {
+      "input": "&",
+      "output": "ঁ",
+      "isRegex": false
+    },
+    {
+      "input": "\\",
+      "output": "ৎ",
+      "isRegex": false
+    },
+    {
+      "input": "|",
+      "output": "ঃ",
+      "isRegex": false
+    },
+    {
+      "input": "gg",
+      "output": "্‌",
+      "isRegex": false
+    },
+    {
+      "input": "Ff",
+      "output": "আ",
+      "isRegex": false,
+      "isAuto": "Ff"
+    },
+    {
+      "input": "sz",
+      "output": "্রু",
+      "isRegex": false
+    },
+    {
+      "input": "Sz",
+      "output": "্রূ",
+      "isRegex": false
+    },
+    {
+      "input": "sZ",
+      "output": "্যু",
+      "isRegex": false
+    },
+    {
+      "input": "SZ",
+      "output": "্যূ",
+      "isRegex": false
+    },
+    {
+      "input": "([dcC][ক-হড়ঢ়য়]্[ক-হড়ঢ়য়])A",
+      "output": "র্$1",
+      "isRegex": true,
+      "isAuto": "reph1"
+    },
+    {
+      "input": "([ক-হড়ঢ়য়]্[ক-হড়ঢ়য়])A",
+      "output": "র্$1",
+      "isRegex": true,
+      "isAuto": "reph2"
+    },
+    {
+      "input": "([ক-হড়ঢ়য়])A",
+      "output": "র্$1",
+      "isRegex": true,
+      "isAuto": "reph3"
+    },
+    {
+      "input": "c([ক-হড়ঢ়য়])f",
+      "output": "$1ো",
+      "isRegex": true,
+      "isAuto": "cv1"
+    },
+    {
+      "input": "([ক-হড়ঢ়য়]্[ক-হড়ঢ়য়])cf",
+      "output": "$1ো",
+      "isRegex": true,
+      "isAuto": "cv1_conj"
+    },
+    {
+      "input": "c([ক-হড়ঢ়য়])X",
+      "output": "$1ৌ",
+      "isRegex": true,
+      "isAuto": "cv2"
+    },
+    {
+      "input": "([ক-হড়ঢ়য়]্[ক-হড়ঢ়য়])cX",
+      "output": "$1ৌ",
+      "isRegex": true,
+      "isAuto": "cv2_conj"
+    },
+    {
+      "input": "ঁ([া])",
+      "output": "$1ঁ",
+      "isRegex": true
+    },
+    {
+      "input": "c([ক-হড়ঢ়য়]্[ক-হড়ঢ়য়])",
+      "output": "$1ে",
+      "isRegex": true,
+      "isAuto": "cmp1"
+    },
+    {
+      "input": "c([ক-হড়ঢ়য়])",
+      "output": "$1ে",
+      "isRegex": true,
+      "isAuto": "cmp2"
+    },
+    {
+      "input": "C([ক-হড়ঢ়য়]্[ক-হড়ঢ়য়])",
+      "output": "$1ৈ",
+      "isRegex": true,
+      "isAuto": "cmp3"
+    },
+    {
+      "input": "C([ক-হড়ঢ়য়])",
+      "output": "$1ৈ",
+      "isRegex": true,
+      "isAuto": "cmp4"
+    },
+    {
+      "input": "d([ক-হড়ঢ়য়]্[ক-হড়ঢ়য়])",
+      "output": "$1ি",
+      "isRegex": true,
+      "isAuto": "cmp5"
+    },
+    {
+      "input": "d([ক-হড়ঢ়য়])",
+      "output": "$1ি",
+      "isRegex": true,
+      "isAuto": "cmp6"
+    },
+    {
+      "input": "([ািীুূৃেৈোৌ])্র",
+      "output": "্র$1",
+      "isRegex": true
+    },
+    {
+      "input": "([ািীুূৃেৈোৌ])্য",
+      "output": "্য$1",
+      "isRegex": true
+    }
+  ]
+}

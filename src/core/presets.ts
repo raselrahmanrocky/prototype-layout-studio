@@ -1,3 +1,4 @@
+import { fromBornoJson, isBornoJson } from './bornoJson';
 import { fromOpenBanglaJson, type OpenBanglaJson } from './openbangla';
 import type { LayoutDocument } from './schema';
 import avroEasyJson from '../../avro-layout-studio/assets/presets/avro_easy.json';
@@ -76,6 +77,9 @@ export function parseLayoutJson(jsonText: string): LayoutDocument {
   const parsed = JSON.parse(jsonText) as Record<string, unknown>;
   if (parsed && typeof parsed === 'object' && 'info' in parsed && 'layout' in parsed) {
     return fromOpenBanglaJson(parsed as unknown as OpenBanglaJson);
+  }
+  if (isBornoJson(parsed)) {
+    return fromBornoJson(parsed);
   }
   return normalizeDoc(parsed);
 }
