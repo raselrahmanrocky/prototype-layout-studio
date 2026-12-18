@@ -1,4 +1,4 @@
-import { Button, ComboBox, LineEdit, ScrollView, TextEdit } from "std-widgets.slint";
+import { Button, LineEdit, ScrollView, TextEdit } from "std-widgets.slint";
 import { AppTheme } from "theme.slint";
 import { FluentCheck } from "widgets.slint";
 
@@ -58,6 +58,7 @@ export component AdvancedPanel inherits Rectangle {
     in-out property <bool> rule-vowel-composition: true;
     in-out property <bool> rule-reph: true;
     in-out property <bool> rule-chandrabindu: true;
+    in-out property <bool> show-traditional-rules: false;
 
     in-out property <string> trig-e-kaar: "";
     in-out property <string> trig-i-kaar: "";
@@ -78,6 +79,7 @@ export component AdvancedPanel inherits Rectangle {
     callback delete-sequence(int);
     callback custom-link-input-edited(string);
     callback set-custom-link-key(string);
+    callback auto-detect-link-key();
     callback toggle-link-key-capture();
     callback update-behaviors();
     callback update-triggers();
@@ -266,31 +268,18 @@ export component AdvancedPanel inherits Rectangle {
                     }
                 }
 
+                Button {
+                    text: "Auto";
+                    clicked => { root.auto-detect-link-key(); }
+                }
+
                 LineEdit {
                     width: 150px;
                     height: 38px;
                     font-size: 13px;
-                    placeholder-text: "Type key (e.g. g, KeyG)";
+                    placeholder-text: "Key (e.g. g, KeyG)";
                     text <=> root.link-key-custom;
                     edited(val) => { root.custom-link-input-edited(val); }
-                }
-
-                ComboBox {
-                    width: 150px;
-                    model: [
-                        "None",
-                        "KeyG", "Slash", "KeyH", "Semicolon", "Backquote", "Quote",
-                        "BracketLeft", "BracketRight", "Backslash", "Comma", "Period", "Minus", "Equal",
-                        "KeyA", "KeyB", "KeyC", "KeyD", "KeyE", "KeyF", "KeyI", "KeyJ",
-                        "KeyK", "KeyL", "KeyM", "KeyN", "KeyO", "KeyP", "KeyQ", "KeyR",
-                        "KeyS", "KeyT", "KeyU", "KeyV", "KeyW", "KeyX", "KeyY", "KeyZ",
-                        "Digit0", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5",
-                        "Digit6", "Digit7", "Digit8", "Digit9"
-                    ];
-                    current-value <=> root.link-key-code;
-                    selected(val) => {
-                        root.set-custom-link-key(val == "None" ? "" : val);
-                    }
                 }
 
                 Button {
@@ -470,60 +459,81 @@ export component AdvancedPanel inherits Rectangle {
             VerticalLayout {
                 spacing: 6px;
 
-                Text {
-                    text: "Traditional & Default Rules";
-                    font-size: 13px;
-                    font-weight: 600;
-                    color: AppTheme.text-primary;
-                }
-                Text {
-                    text: "Configure trigger keys for layout behaviors. These keys correspond to the mappings on the keyboard.";
-                    font-size: 11px;
-                    color: AppTheme.text-secondary;
-                    wrap: word-wrap;
+                HorizontalLayout {
+                    alignment: space-between;
+                    spacing: 12px;
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+
+                        Text {
+                            text: "Traditional & Default Rules";
+                            font-size: 13px;
+                            font-weight: 600;
+                            color: AppTheme.text-primary;
+                        }
+                        Text {
+                            text: "Configure trigger keys for layout behaviors. These keys correspond to the mappings on the keyboard.";
+                            font-size: 11px;
+                            color: AppTheme.text-secondary;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    Button {
+                        text: root.show-traditional-rules ? "Hide" : "Show";
+                        clicked => {
+                            root.show-traditional-rules = !root.show-traditional-rules;
+                        }
+                    }
                 }
 
-                TriggerRuleRow {
-                    label: "e-kaar (ে)";
-                    key-text <=> root.trig-e-kaar;
-                    preview-text: "ক + " + (root.trig-e-kaar == "" ? "?" : root.trig-e-kaar) + " → কে";
-                    edited => { root.update-triggers(); }
-                }
-                TriggerRuleRow {
-                    label: "i-kaar (ি)";
-                    key-text <=> root.trig-i-kaar;
-                    preview-text: "ক + " + (root.trig-i-kaar == "" ? "?" : root.trig-i-kaar) + " → কি";
-                    edited => { root.update-triggers(); }
-                }
-                TriggerRuleRow {
-                    label: "oi-kaar (ৈ)";
-                    key-text <=> root.trig-oi-kaar;
-                    preview-text: "ক + " + (root.trig-oi-kaar == "" ? "?" : root.trig-oi-kaar) + " → কৈ";
-                    edited => { root.update-triggers(); }
-                }
-                TriggerRuleRow {
-                    label: "aa-kaar (া)";
-                    key-text <=> root.trig-aa-kaar;
-                    preview-text: "ক + " + (root.trig-aa-kaar == "" ? "?" : root.trig-aa-kaar) + " → কা";
-                    edited => { root.update-triggers(); }
-                }
-                TriggerRuleRow {
-                    label: "au-kaar (ৌ)";
-                    key-text <=> root.trig-au-kaar;
-                    preview-text: "ক + " + (root.trig-au-kaar == "" ? "?" : root.trig-au-kaar) + " → কৌ";
-                    edited => { root.update-triggers(); }
-                }
-                TriggerRuleRow {
-                    label: "Reph (র্)";
-                    key-text <=> root.trig-reph;
-                    preview-text: "ক + " + (root.trig-reph == "" ? "?" : root.trig-reph) + " → র্ক";
-                    edited => { root.update-triggers(); }
-                }
-                TriggerRuleRow {
-                    label: "Hasanta (্)";
-                    key-text <=> root.trig-hasanta;
-                    preview-text: "ক + " + (root.trig-hasanta == "" ? "?" : root.trig-hasanta) + " + খ → ক্খ";
-                    edited => { root.update-triggers(); }
+                if root.show-traditional-rules : VerticalLayout {
+                    spacing: 6px;
+
+                    TriggerRuleRow {
+                        label: "e-kaar (ে)";
+                        key-text <=> root.trig-e-kaar;
+                        preview-text: "ক + " + (root.trig-e-kaar == "" ? "?" : root.trig-e-kaar) + " → কে";
+                        edited => { root.update-triggers(); }
+                    }
+                    TriggerRuleRow {
+                        label: "i-kaar (ি)";
+                        key-text <=> root.trig-i-kaar;
+                        preview-text: "ক + " + (root.trig-i-kaar == "" ? "?" : root.trig-i-kaar) + " → কি";
+                        edited => { root.update-triggers(); }
+                    }
+                    TriggerRuleRow {
+                        label: "oi-kaar (ৈ)";
+                        key-text <=> root.trig-oi-kaar;
+                        preview-text: "ক + " + (root.trig-oi-kaar == "" ? "?" : root.trig-oi-kaar) + " → কৈ";
+                        edited => { root.update-triggers(); }
+                    }
+                    TriggerRuleRow {
+                        label: "aa-kaar (া)";
+                        key-text <=> root.trig-aa-kaar;
+                        preview-text: "ক + " + (root.trig-aa-kaar == "" ? "?" : root.trig-aa-kaar) + " → কা";
+                        edited => { root.update-triggers(); }
+                    }
+                    TriggerRuleRow {
+                        label: "au-kaar (ৌ)";
+                        key-text <=> root.trig-au-kaar;
+                        preview-text: "ক + " + (root.trig-au-kaar == "" ? "?" : root.trig-au-kaar) + " → কৌ";
+                        edited => { root.update-triggers(); }
+                    }
+                    TriggerRuleRow {
+                        label: "Reph (র্)";
+                        key-text <=> root.trig-reph;
+                        preview-text: "ক + " + (root.trig-reph == "" ? "?" : root.trig-reph) + " → র্ক";
+                        edited => { root.update-triggers(); }
+                    }
+                    TriggerRuleRow {
+                        label: "Hasanta (্)";
+                        key-text <=> root.trig-hasanta;
+                        preview-text: "ক + " + (root.trig-hasanta == "" ? "?" : root.trig-hasanta) + " + খ → ক্খ";
+                        edited => { root.update-triggers(); }
+                    }
                 }
             }
         }

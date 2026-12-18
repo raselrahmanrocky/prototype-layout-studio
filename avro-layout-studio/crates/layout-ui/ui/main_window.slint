@@ -90,6 +90,7 @@ export component MainWindow inherits Window {
     callback delete-sequence(int);
     callback custom-link-input-edited(string);
     callback set-custom-link-key(string);
+    callback auto-detect-link-key();
     callback update-behaviors();
     callback update-triggers();
     callback update-metadata();
@@ -276,6 +277,7 @@ export component MainWindow inherits Window {
                     delete-sequence(idx) => { root.delete-sequence(idx); }
                     custom-link-input-edited(val) => { root.custom-link-input-edited(val); }
                     set-custom-link-key(val) => { root.set-custom-link-key(val); }
+                    auto-detect-link-key => { root.auto-detect-link-key(); }
                     toggle-link-key-capture => {
                         root.capturing-link-key = !root.capturing-link-key;
                         if (root.capturing-link-key) {
@@ -393,6 +395,7 @@ export component MainWindow inherits Window {
                     delete-sequence(idx) => { root.delete-sequence(idx); }
                     custom-link-input-edited(val) => { root.custom-link-input-edited(val); }
                     set-custom-link-key(val) => { root.set-custom-link-key(val); }
+                    auto-detect-link-key => { root.auto-detect-link-key(); }
                     toggle-link-key-capture => {
                         root.capturing-link-key = !root.capturing-link-key;
                         if (root.capturing-link-key) {

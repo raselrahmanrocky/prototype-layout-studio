@@ -206,6 +206,45 @@ fn normalize_custom_link_key(raw: &str) -> String {
     trimmed.to_string()
 }
 
+fn find_hasanta_key_code(doc: &LayoutDocument) -> Option<String> {
+    const HASANTA: &str = "\u{09CD}";
+    let rows = all_rows();
+    for row in rows.iter() {
+        for k in row.iter() {
+            if let Some(m) = doc.keymap.get(k.code) {
+                if m.normal == HASANTA {
+                    return Some(k.code.to_string());
+                }
+            }
+        }
+    }
+    for (code, m) in &doc.keymap {
+        if m.shift == HASANTA || m.altgr == HASANTA || m.shift_altgr == HASANTA {
+            return Some(code.clone());
+        }
+    }
+    for (code, m) in &doc.keymap {
+        if m.normal.contains(HASANTA)
+            || m.shift.contains(HASANTA)
+            || m.altgr.contains(HASANTA)
+            || m.shift_altgr.contains(HASANTA)
+        {
+            return Some(code.clone());
+        }
+    }
+    if !doc.trigger_keys.hasanta.is_empty() {
+        let cleaned = doc
+            .trigger_keys
+            .hasanta
+            .trim_start_matches("Shift+")
+            .trim_start_matches("AltGr+");
+        if !cleaned.is_empty() {
+            return Some(cleaned.to_string());
+        }
+    }
+    None
+}
+
 fn build_row_model(state: &AppState, row_idx: usize) -> ModelRc<KeycapData> {
     let rows = all_rows();
     let row = rows[row_idx];
@@ -807,6 +846,21 @@ fn main() -> Result<(), slint::PlatformError> {
             s.simulator.update_document(s.doc.clone());
             if let Some(win) = w.upgrade() {
                 sync_all_ui(&win, &s);
+            }
+        });
+    }
+
+    {
+        let w = window.as_weak();
+        let st = state.clone();
+        window.on_auto_detect_link_key(move || {
+            let mut s = st.borrow_mut();
+            if let Some(code) = find_hasanta_key_code(&s.doc) {
+                s.doc.behaviors.link_key = code;
+                s.simulator.update_document(s.doc.clone());
+                if let Some(win) = w.upgrade() {
+                    sync_all_ui(&win, &s);
+                }
             }
         });
     }

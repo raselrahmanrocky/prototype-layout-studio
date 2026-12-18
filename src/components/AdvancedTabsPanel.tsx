@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, Keyboard, Plus, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Keyboard, Plus, Wand2, X } from 'lucide-react';
 import { ALL_ROWS } from '../core/keys';
 import type { KeySequence, LayoutDocument } from '../core/schema';
 import type { ValidationIssue } from '../core/validator';
@@ -18,6 +18,39 @@ interface AdvancedTabsPanelProps {
 }
 
 const MAPPABLE_KEYS = ALL_ROWS.flat().filter((k) => !k.isModifier);
+
+function findHasantaKeyCode(doc: LayoutDocument): string | null {
+  const HASANTA = '\u09CD';
+  const orderedCodes = MAPPABLE_KEYS.map((k) => k.code);
+  const allCodes = Array.from(new Set([...orderedCodes, ...Object.keys(doc.keymap)]));
+
+  for (const code of allCodes) {
+    if (doc.keymap[code]?.normal === HASANTA) return code;
+  }
+  for (const code of allCodes) {
+    const m = doc.keymap[code];
+    if (!m) continue;
+    if (m.shift === HASANTA || m.altgr === HASANTA || m.shift_altgr === HASANTA) {
+      return code;
+    }
+  }
+  for (const code of allCodes) {
+    const m = doc.keymap[code];
+    if (!m) continue;
+    if (
+      m.normal.includes(HASANTA) ||
+      m.shift.includes(HASANTA) ||
+      m.altgr.includes(HASANTA) ||
+      m.shift_altgr.includes(HASANTA)
+    ) {
+      return code;
+    }
+  }
+  if (doc.trigger_keys.hasanta) {
+    return doc.trigger_keys.hasanta.replace(/^Shift\+|^AltGr\+/, '');
+  }
+  return null;
+}
 
 const CHAR_TO_KEY_CODE: Record<string, { code: string; shift?: boolean }> = {
   '`': { code: 'Backquote' },
@@ -236,15 +269,21 @@ export const AdvancedTabsPanel: React.FC<AdvancedTabsPanelProps> = ({
   onUpdateMeta,
 }) => {
   const [activeTab, setActiveTab] = useState<AdvancedTab | null>(null);
+  const [showTraditionalRules, setShowTraditionalRules] = useState(false);
   const [capturingLinkKey, setCapturingLinkKey] = useState(false);
   const [linkKeyInput, setLinkKeyInput] = useState(doc.behaviors.link_key);
   const [linkInputFocused, setLinkInputFocused] = useState(false);
+  const [autoDetectMsg, setAutoDetectMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!linkInputFocused) {
       setLinkKeyInput(doc.behaviors.link_key);
     }
   }, [doc.behaviors.link_key, linkInputFocused]);
+
+  useEffect(() => {
+    setAutoDetectMsg(null);
+  }, [doc.meta.id, doc.behaviors.link_key]);
 
   useEffect(() => {
     if (!capturingLinkKey) return;
@@ -282,8 +321,6 @@ export const AdvancedTabsPanel: React.FC<AdvancedTabsPanelProps> = ({
 
   const currentLinkKey = doc.behaviors.link_key;
   const linkKeyDef = MAPPABLE_KEYS.find((k) => k.code === currentLinkKey);
-  const isPresetDropdownKey =
-    currentLinkKey === '' || MAPPABLE_KEYS.some((k) => k.code === currentLinkKey);
   const linkKeyLabel = currentLinkKey
     ? linkKeyDef
       ? `${linkKeyDef.labelNormal} (${linkKeyDef.code})`
@@ -387,7 +424,7 @@ export const AdvancedTabsPanel: React.FC<AdvancedTabsPanelProps> = ({
 
       {activeTab === 'rules' && (
         <div className="space-y-3 p-3.5">
-          {/* Customisable Link Key Bar: Manual Entry + Dropdown + Keypress Capture + Clear */}
+          {/* Unified Link Key Bar: Manual Entry + Auto (Hasanta) + Dropdown + Assign by Keypress */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 pb-3 dark:border-neutral-800">
             <div>
               <label
@@ -396,12 +433,38 @@ export const AdvancedTabsPanel: React.FC<AdvancedTabsPanelProps> = ({
               >
                 Link Key
               </label>
-              <span className="text-[11px] text-slate-500 dark:text-neutral-400">
-                Active: {linkKeyLabel}
+              <span
+                className={`text-[11px] ${
+                  autoDetectMsg
+                    ? 'font-medium text-amber-700 dark:text-amber-400'
+                    : 'text-slate-500 dark:text-neutral-400'
+                }`}
+              >
+                {autoDetectMsg ?? `Active: ${linkKeyLabel}`}
               </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                title="Auto-detect Hasanta (U+09CD) key from layout"
+                onClick={() => {
+                  setCapturingLinkKey(false);
+                  const detected = findHasantaKeyCode(doc);
+                  if (detected) {
+                    setLinkKeyInput(detected);
+                    onUpdateBehaviors({ link_key: detected });
+                    setAutoDetectMsg(null);
+                  } else {
+                    setAutoDetectMsg('Hasanta (U+09CD) not mapped in layout');
+                  }
+                }}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 text-xs font-semibold text-sky-700 whitespace-nowrap transition-colors hover:border-sky-300 hover:bg-sky-100 dark:border-sky-900/70 dark:bg-sky-950/50 dark:text-[#38bdf8] dark:hover:bg-sky-950"
+              >
+                <Wand2 className="h-3.5 w-3.5" />
+                Auto
+              </button>
+
               <input
                 id="custom-link-key-input"
                 type="text"
@@ -416,38 +479,21 @@ export const AdvancedTabsPanel: React.FC<AdvancedTabsPanelProps> = ({
                 onChange={(e) => {
                   const val = e.target.value;
                   setLinkKeyInput(val);
+                  setAutoDetectMsg(null);
                   setCapturingLinkKey(false);
                   onUpdateBehaviors({ link_key: normalizeCustomLinkKey(val) });
                 }}
-                placeholder="Type key (e.g. g, /, KeyG)"
+                placeholder="Key (e.g. g, KeyG)"
                 aria-label="Custom Link Key"
-                className="font-mono-tabular h-10 w-44 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 outline-none focus:border-sky-600 placeholder:text-slate-400 dark:border-neutral-700 dark:bg-[#0c0c0e] dark:text-neutral-100 dark:focus:border-[#00a6f4]"
+                className="font-mono-tabular h-10 w-40 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 outline-none focus:border-sky-600 placeholder:text-slate-400 dark:border-neutral-700 dark:bg-[#0c0c0e] dark:text-neutral-100 dark:focus:border-[#00a6f4]"
               />
-
-              <select
-                aria-label="Select Link Key preset"
-                value={isPresetDropdownKey ? currentLinkKey : '__custom__'}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val === '__custom__') return;
-                  setCapturingLinkKey(false);
-                  setLinkKeyInput(val);
-                  onUpdateBehaviors({ link_key: val });
-                }}
-                className="font-mono-tabular h-10 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 outline-none focus:border-sky-600 dark:border-neutral-700 dark:bg-[#0c0c0e] dark:text-neutral-100"
-              >
-                <option value="">None (Disabled)</option>
-                {!isPresetDropdownKey && <option value="__custom__">Custom ({currentLinkKey})</option>}
-                {MAPPABLE_KEYS.map((k) => (
-                  <option key={k.code} value={k.code}>
-                    {k.labelNormal} — {k.code}
-                  </option>
-                ))}
-              </select>
 
               <button
                 type="button"
-                onClick={() => setCapturingLinkKey((prev) => !prev)}
+                onClick={() => {
+                  setAutoDetectMsg(null);
+                  setCapturingLinkKey((prev) => !prev);
+                }}
                 className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold whitespace-nowrap transition-colors ${
                   capturingLinkKey
                     ? 'border-amber-500 bg-amber-50 text-amber-800 dark:border-amber-400 dark:bg-amber-950/60 dark:text-amber-200'
@@ -455,7 +501,7 @@ export const AdvancedTabsPanel: React.FC<AdvancedTabsPanelProps> = ({
                 }`}
               >
                 <Keyboard className="h-3.5 w-3.5" />
-                {capturingLinkKey ? 'Press any key (Esc cancels)...' : 'Assign by Keypress'}
+                {capturingLinkKey ? 'Press key (Esc)...' : 'Assign by Keypress'}
               </button>
 
               <button
@@ -463,6 +509,7 @@ export const AdvancedTabsPanel: React.FC<AdvancedTabsPanelProps> = ({
                 title="Clear Link Key"
                 aria-label="Clear Link Key"
                 onClick={() => {
+                  setAutoDetectMsg(null);
                   setCapturingLinkKey(false);
                   setLinkKeyInput('');
                   onUpdateBehaviors({ link_key: '' });
@@ -507,57 +554,84 @@ export const AdvancedTabsPanel: React.FC<AdvancedTabsPanelProps> = ({
 
           {/* Traditional & Default Rules */}
           <div className="space-y-3 border-t border-slate-100 pt-3.5 dark:border-neutral-800">
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-neutral-100">
-                Traditional &amp; Default Rules
-              </h3>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-neutral-400">
-                Configure trigger keys for layout behaviors. These keys correspond to the mappings on the keyboard.
-              </p>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-neutral-100">
+                  Traditional &amp; Default Rules
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-neutral-400">
+                  Configure trigger keys for layout behaviors. These keys correspond to the mappings on the keyboard.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTraditionalRules((prev) => !prev)}
+                aria-expanded={showTraditionalRules}
+                aria-label={
+                  showTraditionalRules
+                    ? 'Hide Traditional & Default Rules'
+                    : 'Show Traditional & Default Rules'
+                }
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap shrink-0 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-white"
+              >
+                {showTraditionalRules ? (
+                  <>
+                    <span>Hide</span>
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  </>
+                ) : (
+                  <>
+                    <span>Show</span>
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </>
+                )}
+              </button>
             </div>
 
-            <div className="space-y-2">
-              {(
-                [
-                  ['e_kaar', 'e-kaar (ে)', (k: string) => `ক + ${k} → কে`],
-                  ['i_kaar', 'i-kaar (ি)', (k: string) => `ক + ${k} → কি`],
-                  ['oi_kaar', 'oi-kaar (ৈ)', (k: string) => `ক + ${k} → কৈ`],
-                  ['aa_kaar', 'aa-kaar (া)', (k: string) => `ক + ${k} → কা`],
-                  ['au_kaar', 'au-kaar (ৌ)', (k: string) => `ক + ${k} → কৌ`],
-                  ['reph', 'Reph (র্)', (k: string) => `ক + ${k} → র্ক`],
-                  ['hasanta', 'Hasanta (্)', (k: string) => `ক + ${k} + খ → ক্খ`],
-                ] as const
-              ).map(([field, label, buildPreview]) => {
-                const rawCode = doc.trigger_keys[field] ?? '';
-                const displayKey = rawCode ? formatTokenCompact(rawCode) : '';
-                return (
-                  <div key={field} className="flex items-center gap-3">
-                    <label
-                      htmlFor={`trigger-key-${field}`}
-                      className="font-bengali w-32 shrink-0 text-sm font-medium text-slate-700 dark:text-neutral-300"
-                    >
-                      {label}
-                    </label>
-                    <input
-                      id={`trigger-key-${field}`}
-                      type="text"
-                      value={displayKey}
-                      placeholder="Key"
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        onUpdateTriggers({
-                          [field]: val ? normalizeSingleToken(val) : '',
-                        });
-                      }}
-                      className="font-mono-tabular h-10 w-24 shrink-0 rounded-lg border border-slate-300 bg-white px-2 text-center text-sm font-medium text-slate-900 outline-none focus:border-sky-600 placeholder:font-sans placeholder:text-xs placeholder:text-slate-400 dark:border-neutral-700 dark:bg-[#0c0c0e] dark:text-neutral-100 dark:focus:border-[#00a6f4]"
-                    />
-                    <span className="font-bengali text-base leading-normal text-slate-600 dark:text-neutral-400">
-                      {buildPreview(displayKey || '?')}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
+            {showTraditionalRules && (
+              <div className="space-y-2">
+                {(
+                  [
+                    ['e_kaar', 'e-kaar (ে)', (k: string) => `ক + ${k} → কে`],
+                    ['i_kaar', 'i-kaar (ি)', (k: string) => `ক + ${k} → কি`],
+                    ['oi_kaar', 'oi-kaar (ৈ)', (k: string) => `ক + ${k} → কৈ`],
+                    ['aa_kaar', 'aa-kaar (া)', (k: string) => `ক + ${k} → কা`],
+                    ['au_kaar', 'au-kaar (ৌ)', (k: string) => `ক + ${k} → কৌ`],
+                    ['reph', 'Reph (র্)', (k: string) => `ক + ${k} → র্ক`],
+                    ['hasanta', 'Hasanta (্)', (k: string) => `ক + ${k} + খ → ক্খ`],
+                  ] as const
+                ).map(([field, label, buildPreview]) => {
+                  const rawCode = doc.trigger_keys[field] ?? '';
+                  const displayKey = rawCode ? formatTokenCompact(rawCode) : '';
+                  return (
+                    <div key={field} className="flex items-center gap-3">
+                      <label
+                        htmlFor={`trigger-key-${field}`}
+                        className="font-bengali w-32 shrink-0 text-sm font-medium text-slate-700 dark:text-neutral-300"
+                      >
+                        {label}
+                      </label>
+                      <input
+                        id={`trigger-key-${field}`}
+                        type="text"
+                        value={displayKey}
+                        placeholder="Key"
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          onUpdateTriggers({
+                            [field]: val ? normalizeSingleToken(val) : '',
+                          });
+                        }}
+                        className="font-mono-tabular h-10 w-24 shrink-0 rounded-lg border border-slate-300 bg-white px-2 text-center text-sm font-medium text-slate-900 outline-none focus:border-sky-600 placeholder:font-sans placeholder:text-xs placeholder:text-slate-400 dark:border-neutral-700 dark:bg-[#0c0c0e] dark:text-neutral-100 dark:focus:border-[#00a6f4]"
+                      />
+                      <span className="font-bengali text-base leading-normal text-slate-600 dark:text-neutral-400">
+                        {buildPreview(displayKey || '?')}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}
