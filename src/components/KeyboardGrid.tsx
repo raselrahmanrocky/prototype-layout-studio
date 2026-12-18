@@ -15,25 +15,43 @@ interface KeyboardGridProps {
 
 const LAYER_MODE_META: Record<
   KeyLayer,
-  { label: string; badgeClass: string }
+  {
+    label: string;
+    activePositionLabel: string;
+    activeTextClass: string;
+    secondaryHint: string;
+    badgeClass: string;
+  }
 > = {
   normal: {
     label: 'Normal Mode',
+    activePositionLabel: 'Bottom-right: Normal',
+    activeTextClass: 'text-[#1d4ed8] dark:text-sky-400',
+    secondaryHint: 'Top-right: Shift',
     badgeClass:
       'border-[#93c5fd] bg-[#eef6ff] text-[#1d4ed8] dark:border-sky-700/70 dark:bg-sky-950/60 dark:text-sky-300',
   },
   shift: {
     label: 'Shift Mode',
+    activePositionLabel: 'Bottom-right: Shift',
+    activeTextClass: 'text-[#4338ca] dark:text-indigo-400',
+    secondaryHint: 'Top-right: Normal',
     badgeClass:
       'border-[#818cf8] bg-[#eef2ff] text-[#3730a3] dark:border-indigo-700/70 dark:bg-indigo-950/60 dark:text-indigo-300',
   },
   altgr: {
     label: 'AltGr / Link Mode',
+    activePositionLabel: 'Bottom-right: AltGr / Link',
+    activeTextClass: 'text-[#0e7490] dark:text-cyan-400',
+    secondaryHint: 'Top-right: Shift+AltGr',
     badgeClass:
       'border-[#22d3ee] bg-[#ecfeff] text-[#0e7490] dark:border-cyan-700/70 dark:bg-cyan-950/60 dark:text-cyan-300',
   },
   shift_altgr: {
     label: 'Shift + AltGr / Link Mode',
+    activePositionLabel: 'Bottom-right: Shift+AltGr / Link',
+    activeTextClass: 'text-[#6d28d9] dark:text-violet-400',
+    secondaryHint: 'Top-right: AltGr',
     badgeClass:
       'border-[#a78bfa] bg-[#f5f3ff] text-[#5b21b6] dark:border-violet-700/70 dark:bg-violet-950/60 dark:text-violet-300',
   },
@@ -52,15 +70,36 @@ export const KeyboardGrid: React.FC<KeyboardGridProps> = ({
   const isShiftActive = activeLayer === 'shift' || activeLayer === 'shift_altgr';
   const modeMeta = LAYER_MODE_META[activeLayer];
 
+  let mappedCount = 0;
+  for (const row of ALL_ROWS) {
+    for (const keyDef of row) {
+      if (!keyDef.isModifier && (doc.keymap[keyDef.code]?.[activeLayer] ?? '').length > 0) {
+        mappedCount++;
+      }
+    }
+  }
+
   return (
     <div className="w-full rounded-xl border border-slate-200 bg-white p-2.5 shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
-      <div className="mb-2 flex items-center justify-end">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-neutral-400">
+          <span className="tabular-nums font-medium text-slate-700 dark:text-neutral-300">
+            {mappedCount} mapped keys
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className={`font-semibold ${modeMeta.activeTextClass}`}>
+            {modeMeta.activePositionLabel}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>{modeMeta.secondaryHint}</span>
+        </div>
+
         <button
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={onCycleLayer}
           title="Click to cycle keyboard mode (Normal / Shift / AltGr / Shift+AltGr)"
-          className={`inline-flex cursor-pointer items-center rounded-full border px-3 py-0.5 text-xs font-semibold tracking-tight select-none transition-colors hover:brightness-95 dark:hover:brightness-110 ${modeMeta.badgeClass}`}
+          className={`inline-flex cursor-pointer items-center rounded-full border px-3 py-0.5 text-xs font-semibold tracking-tight whitespace-nowrap shrink-0 select-none transition-colors duration-150 hover:brightness-95 dark:hover:brightness-110 ${modeMeta.badgeClass}`}
         >
           {modeMeta.label}
         </button>

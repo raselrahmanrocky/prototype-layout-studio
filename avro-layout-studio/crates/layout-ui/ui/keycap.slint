@@ -19,6 +19,7 @@ export struct KeycapData {
 
 export component Keycap inherits TouchArea {
     in property <KeycapData> data;
+    in property <int> active-layer: 0;
     in property <length> unit-width: 56px;
     in property <length> key-height: 54px;
     in property <bool> compact: false;
@@ -32,6 +33,22 @@ export component Keycap inherits TouchArea {
     property <bool> is-shift-key: data.code == "ShiftLeft" || data.code == "ShiftRight";
     property <bool> is-interactive-mod: is-altgr-key || is-shift-key;
     property <bool> is-mod-toggled: (is-altgr-key && data.is_altgr_active) || (is-shift-key && data.is_shift_active);
+    property <bool> is-shift-mode: active-layer == 1 || active-layer == 3;
+    property <bool> has-dual-us: data.label_shift != data.label_normal;
+
+    property <color> mode-primary-fg:
+        active-layer == 1 ? (AppTheme.is-dark ? #818cf8 : #4338ca) :
+        active-layer == 2 ? (AppTheme.is-dark ? #22d3ee : #0e7490) :
+        active-layer == 3 ? (AppTheme.is-dark ? #a78bfa : #6d28d9) :
+        (AppTheme.is-dark ? #38bdf8 : #1d4ed8);
+
+    property <color> mode-dot-bg:
+        active-layer == 1 ? (AppTheme.is-dark ? #818cf8 : #4f46e5) :
+        active-layer == 2 ? (AppTheme.is-dark ? #22d3ee : #0891b2) :
+        active-layer == 3 ? (AppTheme.is-dark ? #a78bfa : #7c3aed) :
+        (AppTheme.is-dark ? #38bdf8 : #2563eb);
+
+    property <color> muted-label-fg: AppTheme.is-dark ? #71717a : #94a3b8;
 
     width: unit-width * data.width_units;
     height: key-height;
@@ -50,13 +67,11 @@ export component Keycap inherits TouchArea {
         height: parent.height;
         border-radius: 5px;
         border-width: 1px;
-        border-color: data.is_pressed ? AppTheme.accent
-            : is-interactive-mod ? (is-mod-toggled ? #7c83f2 : #b4b9f8)
-            : AppTheme.border-control;
+        border-color: data.is_pressed ? AppTheme.accent : AppTheme.border-control;
         background: data.is_pressed ? AppTheme.bg-keycap-pressed
             : data.is_selected ? AppTheme.bg-keycap-selected
             : (root.has-hover && (!data.is_modifier || is-interactive-mod)) ? AppTheme.bg-keycap-hover
-            : is-interactive-mod ? (is-mod-toggled ? (AppTheme.is-dark ? #1e293b : #eef0ff) : AppTheme.bg-keycap)
+            : is-interactive-mod ? AppTheme.bg-keycap
             : data.is_modifier ? AppTheme.bg-keycap-modifier
             : AppTheme.bg-keycap;
 
@@ -75,8 +90,8 @@ export component Keycap inherits TouchArea {
                 text: data.label_normal;
                 font-family: "Kalpurush";
                 font-size: uniform-font-size;
-                font-weight: 400;
-                color: is-interactive-mod ? AppTheme.accent : AppTheme.text-primary;
+                font-weight: is-mod-toggled ? 600 : 400;
+                color: is-interactive-mod ? (is-mod-toggled ? root.mode-primary-fg : AppTheme.text-secondary) : AppTheme.text-primary;
                 horizontal-alignment: is-left-aligned-mod ? left : is-right-aligned-mod ? right : center;
                 vertical-alignment: center;
                 overflow: elide;
@@ -88,7 +103,7 @@ export component Keycap inherits TouchArea {
                 width: 6px;
                 height: 6px;
                 border-radius: 3px;
-                background: is-mod-toggled ? AppTheme.accent : #c7cbf7;
+                background: is-mod-toggled ? root.mode-dot-bg : (AppTheme.is-dark ? #52525b : #cbd5e1);
             }
         }
 
@@ -106,7 +121,7 @@ export component Keycap inherits TouchArea {
                 font-family: "Kalpurush";
                 font-size: uniform-font-size;
                 font-weight: 400;
-                color: AppTheme.text-primary;
+                color: (root.has-dual-us && !root.is-shift-mode) ? root.muted-label-fg : AppTheme.text-primary;
             }
 
             if data.label_shift != data.label_normal : Text {
@@ -116,7 +131,7 @@ export component Keycap inherits TouchArea {
                 font-family: "Kalpurush";
                 font-size: uniform-font-size;
                 font-weight: 400;
-                color: AppTheme.text-primary;
+                color: root.is-shift-mode ? root.muted-label-fg : AppTheme.text-primary;
             }
 
             if data.hint_shift != "" : Text {
@@ -127,7 +142,7 @@ export component Keycap inherits TouchArea {
                 font-family: "Kalpurush";
                 font-size: uniform-font-size;
                 font-weight: 400;
-                color: (data.hint_shift == "\u{200D}" || data.hint_shift == "\u{200C}") ? AppTheme.accent : AppTheme.danger;
+                color: root.muted-label-fg;
                 horizontal-alignment: right;
             }
 
@@ -138,8 +153,8 @@ export component Keycap inherits TouchArea {
                 text: data.primary_glyph == "\u{200D}" ? "J" : data.primary_glyph == "\u{200C}" ? "NJ" : data.primary_glyph;
                 font-family: "Kalpurush";
                 font-size: uniform-font-size;
-                font-weight: 400;
-                color: (data.primary_glyph == "\u{200D}" || data.primary_glyph == "\u{200C}") ? AppTheme.accent : AppTheme.danger;
+                font-weight: 600;
+                color: root.mode-primary-fg;
                 horizontal-alignment: right;
             }
         }

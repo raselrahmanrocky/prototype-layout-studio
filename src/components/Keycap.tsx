@@ -29,6 +29,36 @@ function formatKeycapGlyph(val: string): { text: string; isSpecial: boolean } {
 const LEFT_ALIGNED_MODS = new Set(['Tab', 'CapsLock', 'ShiftLeft', 'ControlLeft']);
 const RIGHT_ALIGNED_MODS = new Set(['Backspace', 'Enter', 'ShiftRight', 'ControlRight']);
 
+const LAYER_CHAR_HIGHLIGHTS: Record<
+  KeyLayer,
+  {
+    primaryGlyph: string;
+    modActiveText: string;
+    modDot: string;
+  }
+> = {
+  normal: {
+    primaryGlyph: 'text-[#1d4ed8] font-semibold dark:text-sky-400',
+    modActiveText: 'text-[#1d4ed8] font-semibold dark:text-sky-400',
+    modDot: 'bg-[#2563eb] dark:bg-sky-400',
+  },
+  shift: {
+    primaryGlyph: 'text-[#4338ca] font-semibold dark:text-indigo-400',
+    modActiveText: 'text-[#4338ca] font-semibold dark:text-indigo-400',
+    modDot: 'bg-[#4f46e5] dark:bg-indigo-400',
+  },
+  altgr: {
+    primaryGlyph: 'text-[#0e7490] font-semibold dark:text-cyan-400',
+    modActiveText: 'text-[#0e7490] font-semibold dark:text-cyan-400',
+    modDot: 'bg-[#0891b2] dark:bg-cyan-400',
+  },
+  shift_altgr: {
+    primaryGlyph: 'text-[#6d28d9] font-semibold dark:text-violet-400',
+    modActiveText: 'text-[#6d28d9] font-semibold dark:text-violet-400',
+    modDot: 'bg-[#7c3aed] dark:bg-violet-400',
+  },
+};
+
 export const Keycap: React.FC<KeycapProps> = ({
   keyDef,
   mapping,
@@ -42,15 +72,19 @@ export const Keycap: React.FC<KeycapProps> = ({
 }) => {
   const primaryRaw = mapping ? mapping[activeLayer] ?? '' : '';
   const topRightRaw =
-    activeLayer === 'altgr' || activeLayer === 'shift_altgr'
+    activeLayer === 'altgr'
       ? mapping?.shift_altgr ?? ''
-      : activeLayer === 'shift'
-        ? mapping?.normal ?? ''
-        : mapping?.shift ?? '';
+      : activeLayer === 'shift_altgr'
+        ? mapping?.altgr ?? ''
+        : activeLayer === 'shift'
+          ? mapping?.normal ?? ''
+          : mapping?.shift ?? '';
 
   const primary = formatKeycapGlyph(primaryRaw);
   const topRight = formatKeycapGlyph(topRightRaw);
   const hasDualUsLabels = keyDef.labelShift !== keyDef.labelNormal;
+  const isShiftMode = activeLayer === 'shift' || activeLayer === 'shift_altgr';
+  const charHighlight = LAYER_CHAR_HIGHLIGHTS[activeLayer];
 
   const flexStyle = { flex: `${keyDef.widthUnits} 1 0%` };
 
@@ -73,7 +107,7 @@ export const Keycap: React.FC<KeycapProps> = ({
       return (
         <div
           style={flexStyle}
-          className={`relative flex h-11 sm:h-12 md:h-[54px] min-w-0 items-center rounded-[5px] border shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors duration-100 select-none cursor-default ${alignClass} ${uniformFont} ${
+          className={`relative flex h-11 sm:h-12 md:h-[54px] min-w-0 items-center rounded-[5px] border shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors duration-150 select-none cursor-default ${alignClass} ${uniformFont} ${
             isPressed
               ? 'border-sky-600 bg-sky-100 text-sky-900 dark:border-sky-400 dark:bg-sky-900/50 dark:text-sky-100'
               : 'border-[#cfcfcf] bg-[#e7e7e7] text-[#1a1a1a] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'
@@ -90,22 +124,20 @@ export const Keycap: React.FC<KeycapProps> = ({
         style={flexStyle}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => onSelect(keyDef.code)}
-        className={`relative flex h-11 sm:h-12 md:h-[54px] min-w-0 cursor-pointer items-center rounded-[5px] border shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors duration-100 select-none focus-visible:outline-2 focus-visible:outline-indigo-600 ${alignClass} ${uniformFont} ${
+        className={`relative flex h-11 sm:h-12 md:h-[54px] min-w-0 cursor-pointer items-center rounded-[5px] border shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors duration-150 select-none focus-visible:outline-2 focus-visible:outline-indigo-600 ${alignClass} ${uniformFont} ${
           isPressed
             ? 'border-sky-600 bg-sky-100 text-sky-900 dark:border-sky-400 dark:bg-sky-900/50 dark:text-sky-100'
-            : isModToggled
-              ? 'border-[#7c83f2] bg-[#eef0ff] text-[#1e1b84] hover:bg-[#d8fad8] dark:border-indigo-400 dark:bg-indigo-950/60 dark:text-indigo-200 dark:hover:bg-emerald-950/70'
-              : 'border-[#b4b9f8] bg-white text-[#1e1b84] hover:bg-[#d8fad8] dark:border-indigo-500/70 dark:bg-neutral-900 dark:text-indigo-300 dark:hover:bg-emerald-950/70'
+            : 'border-[#cfcfcf] bg-white text-slate-600 hover:bg-[#d8fad8] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:bg-emerald-950/70'
         }`}
         title={isShiftKey ? 'Toggle Shift Layer' : 'Toggle AltGr Layer (Alt+G)'}
       >
-        <span className="font-bengali truncate">{keyDef.labelNormal}</span>
+        <span className={`font-bengali truncate ${isModToggled ? charHighlight.modActiveText : ''}`}>
+          {keyDef.labelNormal}
+        </span>
         <span
           aria-hidden="true"
-          className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ${
-            isModToggled
-              ? 'bg-[#2546c7] dark:bg-indigo-400'
-              : 'bg-[#c7cbf7] dark:bg-indigo-500/50'
+          className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full transition-colors duration-150 ${
+            isModToggled ? charHighlight.modDot : 'bg-slate-300 dark:bg-neutral-600'
           }`}
         />
       </button>
@@ -120,7 +152,7 @@ export const Keycap: React.FC<KeycapProps> = ({
         if (preventFocusSteal) e.preventDefault();
       }}
       onClick={() => onSelect(keyDef.code)}
-      className={`relative flex h-11 sm:h-12 md:h-[54px] min-w-0 flex-col justify-between rounded-[5px] border px-1.5 py-1.5 text-left shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors duration-100 select-none focus-visible:outline-2 focus-visible:outline-indigo-600 ${
+      className={`relative flex h-11 sm:h-12 md:h-[54px] min-w-0 flex-col justify-between rounded-[5px] border px-1.5 py-1.5 text-left shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors duration-150 select-none focus-visible:outline-2 focus-visible:outline-indigo-600 ${
         isPressed
           ? 'border-sky-600 bg-sky-100 dark:border-sky-400 dark:bg-sky-900/60'
           : isSelected
@@ -130,15 +162,19 @@ export const Keycap: React.FC<KeycapProps> = ({
       title={`${keyDef.labelNormal} (${keyDef.code})`}
     >
       <div className="flex w-full items-start justify-between">
-        <span className={`font-bengali text-[#1a1a1a] dark:text-neutral-200 ${uniformFont}`}>
+        <span
+          className={`font-bengali ${uniformFont} ${
+            hasDualUsLabels && !isShiftMode
+              ? 'text-slate-400 dark:text-neutral-500'
+              : 'text-[#1a1a1a] dark:text-neutral-100'
+          }`}
+        >
           {hasDualUsLabels ? keyDef.labelShift : keyDef.labelNormal}
         </span>
         {topRight.text && (
           <span
-            className={`font-bengali ${uniformFont} ${
-              topRight.isSpecial
-                ? 'text-[#1d4ed8] dark:text-sky-400'
-                : 'text-[#b91c1c] dark:text-rose-400'
+            className={`font-bengali ${uniformFont} text-slate-400 dark:text-neutral-500 ${
+              topRight.isSpecial ? 'underline decoration-dotted underline-offset-2' : ''
             }`}
           >
             {topRight.text}
@@ -147,14 +183,20 @@ export const Keycap: React.FC<KeycapProps> = ({
       </div>
 
       <div className="flex w-full items-end justify-between">
-        <span className={`font-bengali text-[#1a1a1a] dark:text-neutral-300 ${uniformFont}`}>
+        <span
+          className={`font-bengali ${uniformFont} ${
+            isShiftMode
+              ? 'text-slate-400 dark:text-neutral-500'
+              : 'text-[#1a1a1a] dark:text-neutral-200'
+          }`}
+        >
           {hasDualUsLabels ? keyDef.labelNormal : ''}
         </span>
         <span
           className={`font-bengali ${uniformFont} ${
             primary.isSpecial
-              ? 'text-[#1d4ed8] dark:text-sky-400'
-              : 'text-[#b91c1c] dark:text-rose-400'
+              ? `${charHighlight.primaryGlyph} underline decoration-dotted underline-offset-2`
+              : charHighlight.primaryGlyph
           }`}
         >
           {primary.text}

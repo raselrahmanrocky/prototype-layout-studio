@@ -17,7 +17,8 @@ export component MainWindow inherits Window {
     background: AppTheme.bg-window;
 
     in-out property <bool> editor-mode: true;
-    in-out property <int> active-layer: 0; // 0..5
+    in-out property <int> active-layer: 0; // 0..3
+    in property <int> mapped-key-count: 0;
     in-out property <string> selected-preset-name: "National (Jatiya)";
     in property <[string]> preset-names: [];
     in property <string> status-message: "";
@@ -207,6 +208,7 @@ export component MainWindow inherits Window {
 
                 KeyboardGrid {
                     active-layer: root.active-layer;
+                    mapped-key-count: root.mapped-key-count;
                     row0: root.row0;
                     row1: root.row1;
                     row2: root.row2;
@@ -304,6 +306,7 @@ export component MainWindow inherits Window {
 
                 KeyboardGrid {
                     active-layer: root.active-layer;
+                    mapped-key-count: root.mapped-key-count;
                     row0: root.row0;
                     row1: root.row1;
                     row2: root.row2;

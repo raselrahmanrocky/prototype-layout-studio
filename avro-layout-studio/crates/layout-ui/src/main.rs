@@ -88,8 +88,10 @@ fn build_row_model(state: &AppState, row_idx: usize) -> ModelRc<KeycapData> {
             let hint_shift = mapping
                 .map(|m| {
                     let raw = match state.active_layer {
-                        KeyLayer::AltGr | KeyLayer::ShiftAltGr => &m.shift_altgr,
-                        _ => &m.shift,
+                        KeyLayer::Normal => &m.shift,
+                        KeyLayer::Shift => &m.normal,
+                        KeyLayer::AltGr | KeyLayer::LinkNormal => &m.shift_altgr,
+                        KeyLayer::ShiftAltGr | KeyLayer::LinkShift => &m.altgr,
                     };
                     format_keycap_glyph(raw)
                 })
@@ -121,7 +123,21 @@ fn build_row_model(state: &AppState, row_idx: usize) -> ModelRc<KeycapData> {
 }
 
 fn sync_all_ui(window: &MainWindow, state: &AppState) {
+    let mapped_count = all_rows()
+        .iter()
+        .flat_map(|row| row.iter())
+        .filter(|k| {
+            !k.is_modifier
+                && state
+                    .doc
+                    .keymap
+                    .get(k.code)
+                    .map(|m| !m.get(state.active_layer).is_empty())
+                    .unwrap_or(false)
+        })
+        .count() as i32;
     window.set_active_layer(index_from_layer(state.active_layer));
+    window.set_mapped_key_count(mapped_count);
     window.set_row0(build_row_model(state, 0));
     window.set_row1(build_row_model(state, 1));
     window.set_row2(build_row_model(state, 2));
