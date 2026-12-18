@@ -101,7 +101,7 @@ export component EditorSidebar inherits Rectangle {
                         width: parent.width;
                         height: parent.height;
                         text: tab-item;
-                        font-size: 12px;
+                        font-size: 11px;
                         font-weight: 600;
                         color: root.active-tab == idx ? AppTheme.accent-fg : AppTheme.text-primary;
                         horizontal-alignment: center;
@@ -134,74 +134,120 @@ export component EditorSidebar inherits Rectangle {
                     }
 
                     if root.selected-key-code != "" : VerticalLayout {
-                        spacing: 10px;
+                        spacing: 12px;
 
-                        FluentGroupBox {
-                            title: "Key: " + root.selected-key-label + " (" + root.selected-key-code + ")";
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
 
-                            HorizontalLayout {
-                                spacing: 8px;
-                                Button {
-                                    text: "Done (Esc)";
-                                    clicked => { root.deselect-key(); }
-                                }
-                                Button {
-                                    text: "Clear Key";
-                                    clicked => { root.clear-selected-key(); }
-                                }
+                            Text {
+                                text: "Mapping for key";
+                                font-size: 14px;
+                                font-weight: 600;
+                                color: AppTheme.text-primary;
+                                vertical-alignment: center;
                             }
 
-                            VerticalLayout {
+                            Rectangle {
+                                height: 22px;
+                                min-width: max(26px, key-badge-txt.preferred-width + 16px);
+                                border-radius: 11px;
+                                background: AppTheme.accent;
+
+                                key-badge-txt := Text {
+                                    x: 8px;
+                                    y: 0px;
+                                    width: parent.width - 16px;
+                                    height: parent.height;
+                                    text: root.selected-key-label;
+                                    font-size: 12px;
+                                    font-weight: 700;
+                                    color: AppTheme.accent-fg;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            height: 1px;
+                            background: AppTheme.border-subtle;
+                        }
+
+                        VerticalLayout {
+                            spacing: 8px;
+                            // Layer 0: Normal
+                            HorizontalLayout {
                                 spacing: 6px;
-                                // Layer 0: Normal
-                                HorizontalLayout {
-                                    spacing: 6px;
-                                    Text { text: "Normal:"; width: 108px; font-size: 12px; color: AppTheme.text-secondary; vertical-alignment: center; }
-                                    LineEdit {
-                                        horizontal-stretch: 1;
-                                        text <=> root.layer-normal;
-                                        edited(v) => { root.focused-layer-index = 0; root.update-key-layer(0, v); }
-                                    }
+                                Text { text: "Normal"; width: 112px; font-size: 12px; font-weight: 500; color: AppTheme.text-primary; vertical-alignment: center; }
+                                LineEdit {
+                                    horizontal-stretch: 1;
+                                    placeholder-text: "Empty";
+                                    text <=> root.layer-normal;
+                                    edited(v) => { root.focused-layer-index = 0; root.update-key-layer(0, v); }
                                 }
-                                // Layer 1: Shift
-                                HorizontalLayout {
-                                    spacing: 6px;
-                                    Text { text: "Shift:"; width: 108px; font-size: 12px; color: AppTheme.text-secondary; vertical-alignment: center; }
-                                    LineEdit {
-                                        horizontal-stretch: 1;
-                                        text <=> root.layer-shift;
-                                        edited(v) => { root.focused-layer-index = 1; root.update-key-layer(1, v); }
-                                    }
+                                Button {
+                                    text: "✕";
+                                    width: 34px;
+                                    clicked => { root.layer-normal = ""; root.update-key-layer(0, ""); }
                                 }
-                                // Layer 2: Unified AltGr / Link+Normal
-                                HorizontalLayout {
-                                    spacing: 6px;
-                                    VerticalLayout {
-                                        width: 108px;
-                                        alignment: center;
-                                        Text { text: "AltGr / Link:"; font-size: 12px; color: AppTheme.text-secondary; }
-                                        Text { text: "AltGr or Link+Normal"; font-size: 10px; color: AppTheme.text-secondary; opacity: 0.75; }
-                                    }
-                                    LineEdit {
-                                        horizontal-stretch: 1;
-                                        text <=> root.layer-altgr;
-                                        edited(v) => { root.focused-layer-index = 2; root.update-key-layer(2, v); }
-                                    }
+                            }
+                            // Layer 1: Shift
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: "Shift"; width: 112px; font-size: 12px; font-weight: 500; color: AppTheme.text-primary; vertical-alignment: center; }
+                                LineEdit {
+                                    horizontal-stretch: 1;
+                                    placeholder-text: "Empty";
+                                    text <=> root.layer-shift;
+                                    edited(v) => { root.focused-layer-index = 1; root.update-key-layer(1, v); }
                                 }
-                                // Layer 3: Unified Shift+AltGr / Link+Shift
-                                HorizontalLayout {
-                                    spacing: 6px;
-                                    VerticalLayout {
-                                        width: 108px;
-                                        alignment: center;
-                                        Text { text: "Shift+AltGr / L:"; font-size: 12px; color: AppTheme.text-secondary; }
-                                        Text { text: "Shift+AltGr or Link+S"; font-size: 10px; color: AppTheme.text-secondary; opacity: 0.75; }
-                                    }
-                                    LineEdit {
-                                        horizontal-stretch: 1;
-                                        text <=> root.layer-shift-altgr;
-                                        edited(v) => { root.focused-layer-index = 3; root.update-key-layer(3, v); }
-                                    }
+                                Button {
+                                    text: "✕";
+                                    width: 34px;
+                                    clicked => { root.layer-shift = ""; root.update-key-layer(1, ""); }
+                                }
+                            }
+                            // Layer 2: Unified AltGr / Link+Normal
+                            HorizontalLayout {
+                                spacing: 6px;
+                                VerticalLayout {
+                                    width: 112px;
+                                    alignment: center;
+                                    Text { text: "AltGr / Link"; font-size: 12px; font-weight: 500; color: AppTheme.text-primary; }
+                                    Text { text: "AltGr or Link+Normal"; font-size: 10px; color: AppTheme.text-secondary; }
+                                }
+                                LineEdit {
+                                    horizontal-stretch: 1;
+                                    placeholder-text: "Empty";
+                                    text <=> root.layer-altgr;
+                                    edited(v) => { root.focused-layer-index = 2; root.update-key-layer(2, v); }
+                                }
+                                Button {
+                                    text: "✕";
+                                    width: 34px;
+                                    clicked => { root.layer-altgr = ""; root.update-key-layer(2, ""); }
+                                }
+                            }
+                            // Layer 3: Unified Shift+AltGr / Link+Shift
+                            HorizontalLayout {
+                                spacing: 6px;
+                                VerticalLayout {
+                                    width: 112px;
+                                    alignment: center;
+                                    Text { text: "Shift+AltGr / Link"; font-size: 12px; font-weight: 500; color: AppTheme.text-primary; }
+                                    Text { text: "Shift+AltGr or Link+Shift"; font-size: 10px; color: AppTheme.text-secondary; }
+                                }
+                                LineEdit {
+                                    horizontal-stretch: 1;
+                                    placeholder-text: "Empty";
+                                    text <=> root.layer-shift-altgr;
+                                    edited(v) => { root.focused-layer-index = 3; root.update-key-layer(3, v); }
+                                }
+                                Button {
+                                    text: "✕";
+                                    width: 34px;
+                                    clicked => { root.layer-shift-altgr = ""; root.update-key-layer(3, ""); }
                                 }
                             }
                         }

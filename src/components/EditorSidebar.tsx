@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Trash2, Plus, Check } from 'lucide-react';
+import { Trash2, Plus, Check, X } from 'lucide-react';
 import { findPhysicalKey } from '../core/keys';
 import { KEY_LAYERS, type KeyLayer, type KeySequence, type LayoutDocument } from '../core/schema';
 import type { ValidationIssue } from '../core/validator';
@@ -54,8 +54,6 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
   issues,
   onSetFocusedLayer,
   onUpdateKeyLayer,
-  onClearKey,
-  onDeselectKey,
   onAddSequence,
   onToggleSequence,
   onToggleSequenceRegex,
@@ -125,8 +123,8 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
     });
 
   return (
-    <aside className="flex w-full flex-col rounded-xl border border-slate-200 bg-white dark:border-neutral-800 dark:bg-neutral-900 lg:w-[370px] lg:shrink-0">
-      <div className="grid grid-cols-4 gap-1 border-b border-slate-200 p-2 dark:border-neutral-800">
+    <aside className="flex w-full flex-col rounded-xl border border-slate-200 bg-white dark:border-neutral-800 dark:bg-[#141416] lg:w-[376px] lg:shrink-0">
+      <div className="grid grid-cols-4 gap-1.5 border-b border-slate-200 p-2.5 dark:border-neutral-800">
         {(
           [
             ['key', 'Key Edit'],
@@ -139,10 +137,10 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
             key={id}
             type="button"
             onClick={() => setTab(id)}
-            className={`rounded-md px-2 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+            className={`rounded-md px-1.5 py-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors ${
               tab === id
-                ? 'bg-sky-600 text-white dark:bg-sky-500 dark:text-slate-950'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700'
+                ? 'bg-sky-600 text-white dark:bg-[#00a6f4] dark:text-neutral-950'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-[#27272a] dark:text-neutral-200 dark:hover:bg-neutral-700'
             }`}
           >
             {label}
@@ -150,11 +148,11 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
         ))}
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-3.5 lg:max-h-[640px]">
+      <div className="flex-1 space-y-4 overflow-y-auto p-4 lg:max-h-[640px]">
         {tab === 'key' && (
           <>
             {!selectedKey || !selectedKeyDef ? (
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-400">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600 dark:border-neutral-800 dark:bg-[#0c0c0e] dark:text-neutral-400">
                 Click any mappable keycap on the keyboard grid to inspect and edit its 4 layers. Press{' '}
                 <span className="font-mono-tabular font-semibold text-slate-900 dark:text-neutral-100">
                   Esc
@@ -163,31 +161,16 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2.5 dark:border-neutral-800">
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-neutral-100">
-                      Key {selectedKeyDef.labelNormal}
-                    </h3>
-                    <p className="font-mono-tabular text-[11px] text-slate-500 dark:text-neutral-400">
-                      {selectedKeyDef.code}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={onDeselectKey}
-                      className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
-                    >
-                      Done
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onClearKey(selectedKey)}
-                      className="rounded-md border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/50"
-                    >
-                      Clear
-                    </button>
-                  </div>
+                <div className="flex items-center gap-2.5 border-b border-slate-200 pb-3 dark:border-neutral-800">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-neutral-100">
+                    Mapping for key
+                  </h3>
+                  <span
+                    title={selectedKeyDef.code}
+                    className="inline-flex min-w-[26px] items-center justify-center rounded-full bg-sky-600 px-2.5 py-0.5 text-xs font-bold text-white dark:bg-[#00a6f4] dark:text-neutral-950"
+                  >
+                    {selectedKeyDef.labelNormal || selectedKeyDef.code}
+                  </span>
                 </div>
 
                 <div className="space-y-2.5">
@@ -195,13 +178,13 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
                     const val = currentMapping ? currentMapping[layer.id] ?? '' : '';
                     const isFocused = focusedLayer === layer.id;
                     return (
-                      <div key={layer.id} className="flex items-center gap-2">
-                        <div className="w-28 shrink-0">
-                          <label className="block text-xs font-medium text-slate-700 dark:text-neutral-300">
+                      <div key={layer.id} className="flex items-center gap-2.5">
+                        <div className="w-32 shrink-0">
+                          <label className="block text-xs font-medium text-slate-800 dark:text-neutral-200">
                             {layer.label}
                           </label>
                           {layer.hint && (
-                            <span className="block text-[10px] leading-tight text-slate-400 dark:text-neutral-500">
+                            <span className="block text-[10px] leading-tight text-slate-500 dark:text-neutral-500">
                               {layer.hint}
                             </span>
                           )}
@@ -212,15 +195,21 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
                           onFocus={() => onSetFocusedLayer(layer.id)}
                           onChange={(e) => onUpdateKeyLayer(selectedKey, layer.id, e.target.value)}
                           placeholder="Empty"
-                          className={`font-bengali w-full rounded-md border px-2.5 py-1.5 text-sm outline-none transition-colors ${
+                          className={`font-bengali h-9 min-w-0 flex-1 rounded-lg border px-3 text-sm outline-none transition-colors ${
                             isFocused
-                              ? 'border-sky-600 bg-white ring-1 ring-sky-600 dark:border-sky-400 dark:bg-neutral-950 dark:ring-sky-400'
-                              : 'border-slate-300 bg-white dark:border-neutral-700 dark:bg-neutral-950'
-                          } text-slate-900 placeholder:text-slate-400 dark:text-neutral-100 dark:placeholder:text-neutral-600`}
+                              ? 'border-sky-600 bg-white ring-1 ring-sky-600 dark:border-[#00a6f4] dark:bg-[#0c0c0e] dark:ring-[#00a6f4]'
+                              : 'border-slate-300 bg-white dark:border-neutral-800 dark:bg-[#0c0c0e]'
+                          } text-slate-900 placeholder:text-slate-400 dark:text-neutral-100 dark:placeholder:text-neutral-500`}
                         />
-                        <span className="font-bengali flex h-8 w-10 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-200">
-                          {val ? (val === '\u200C' ? 'NJ' : val === '\u200D' ? 'J' : val) : '—'}
-                        </span>
+                        <button
+                          type="button"
+                          title={`Clear ${layer.label}`}
+                          aria-label={`Clear ${layer.label}`}
+                          onClick={() => onUpdateKeyLayer(selectedKey, layer.id, '')}
+                          className="flex h-9 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-slate-50 text-slate-600 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-neutral-800 dark:bg-[#161618] dark:text-neutral-200 dark:hover:border-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-white"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
                       </div>
                     );
                   })}
