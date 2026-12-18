@@ -21,12 +21,15 @@ export component Keycap inherits TouchArea {
     in property <KeycapData> data;
     in property <int> active-layer: 0;
     in property <length> unit-width: 56px;
-    in property <length> key-height: 54px;
+    in property <length> key-height: 58px;
     in property <bool> compact: false;
 
     callback key-clicked(string);
 
-    property <length> uniform-font-size: compact ? 11px : 14px;
+    property <length> us-font-size: compact ? 10px : 12px;
+    property <length> mod-font-size: compact ? 11px : 13px;
+    property <length> bangla-secondary-size: compact ? 12px : 15px;
+    property <length> bangla-primary-size: compact ? 15px : 19px;
     property <bool> is-right-aligned-mod: data.code == "Backspace" || data.code == "Enter" || data.code == "ShiftRight" || data.code == "ControlRight";
     property <bool> is-left-aligned-mod: data.code == "Tab" || data.code == "CapsLock" || data.code == "ShiftLeft" || data.code == "ControlLeft";
     property <bool> is-altgr-key: data.code == "AltRight";
@@ -37,16 +40,10 @@ export component Keycap inherits TouchArea {
     property <bool> has-dual-us: data.label_shift != data.label_normal;
 
     property <color> mode-primary-fg:
-        active-layer == 1 ? (AppTheme.is-dark ? #818cf8 : #4338ca) :
-        active-layer == 2 ? (AppTheme.is-dark ? #22d3ee : #0e7490) :
-        active-layer == 3 ? (AppTheme.is-dark ? #a78bfa : #6d28d9) :
-        (AppTheme.is-dark ? #38bdf8 : #1d4ed8);
-
-    property <color> mode-dot-bg:
-        active-layer == 1 ? (AppTheme.is-dark ? #818cf8 : #4f46e5) :
-        active-layer == 2 ? (AppTheme.is-dark ? #22d3ee : #0891b2) :
-        active-layer == 3 ? (AppTheme.is-dark ? #a78bfa : #7c3aed) :
-        (AppTheme.is-dark ? #38bdf8 : #2563eb);
+        active-layer == 1 ? (AppTheme.is-dark ? #60A5FA : #1D4ED8) :
+        active-layer == 2 ? (AppTheme.is-dark ? #FBBF24 : #C2410C) :
+        active-layer == 3 ? (AppTheme.is-dark ? #C084FC : #7E22CE) :
+        (AppTheme.is-dark ? #34D399 : #047857);
 
     property <color> muted-label-fg: AppTheme.is-dark ? #71717a : #94a3b8;
 
@@ -89,7 +86,7 @@ export component Keycap inherits TouchArea {
                 height: parent.height;
                 text: data.label_normal;
                 font-family: "Kalpurush";
-                font-size: uniform-font-size;
+                font-size: mod-font-size;
                 font-weight: is-mod-toggled ? 600 : 400;
                 color: is-interactive-mod ? (is-mod-toggled ? root.mode-primary-fg : AppTheme.text-secondary) : AppTheme.text-primary;
                 horizontal-alignment: is-left-aligned-mod ? left : is-right-aligned-mod ? right : center;
@@ -103,7 +100,7 @@ export component Keycap inherits TouchArea {
                 width: 6px;
                 height: 6px;
                 border-radius: 3px;
-                background: is-mod-toggled ? root.mode-dot-bg : (AppTheme.is-dark ? #52525b : #cbd5e1);
+                background: is-mod-toggled ? root.mode-primary-fg : (AppTheme.is-dark ? #52525b : #cbd5e1);
             }
         }
 
@@ -119,40 +116,40 @@ export component Keycap inherits TouchArea {
                 y: 4px;
                 text: data.label_shift != data.label_normal ? data.label_shift : data.label_normal;
                 font-family: "Kalpurush";
-                font-size: uniform-font-size;
+                font-size: us-font-size;
                 font-weight: 400;
                 color: (root.has-dual-us && !root.is-shift-mode) ? root.muted-label-fg : AppTheme.text-primary;
             }
 
             if data.label_shift != data.label_normal : Text {
                 x: 6px;
-                y: parent.height - (compact ? 17px : 21px);
+                y: parent.height - (compact ? 16px : 19px);
                 text: data.label_normal;
                 font-family: "Kalpurush";
-                font-size: uniform-font-size;
+                font-size: us-font-size;
                 font-weight: 400;
                 color: root.is-shift-mode ? root.muted-label-fg : AppTheme.text-primary;
             }
 
             if data.hint_shift != "" : Text {
-                x: parent.width - 30px;
-                y: 4px;
-                width: 24px;
+                x: parent.width - 36px;
+                y: 3px;
+                width: 30px;
                 text: data.hint_shift == "\u{200D}" ? "J" : data.hint_shift == "\u{200C}" ? "NJ" : data.hint_shift;
                 font-family: "Kalpurush";
-                font-size: uniform-font-size;
+                font-size: bangla-secondary-size;
                 font-weight: 400;
                 color: root.muted-label-fg;
                 horizontal-alignment: right;
             }
 
             Text {
-                x: parent.width - 30px;
-                y: parent.height - (compact ? 17px : 21px);
-                width: 24px;
+                x: parent.width - 38px;
+                y: parent.height - (compact ? 20px : 24px);
+                width: 32px;
                 text: data.primary_glyph == "\u{200D}" ? "J" : data.primary_glyph == "\u{200C}" ? "NJ" : data.primary_glyph;
                 font-family: "Kalpurush";
-                font-size: uniform-font-size;
+                font-size: bangla-primary-size;
                 font-weight: 600;
                 color: root.mode-primary-fg;
                 horizontal-alignment: right;

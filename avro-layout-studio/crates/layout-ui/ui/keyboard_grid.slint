@@ -15,7 +15,7 @@ export component KeyboardGrid inherits Rectangle {
 
     property <length> inner-width: max(self.width - 32px, 440px);
     property <length> unit-w: (inner-width - 13 * 3px) / 15.0;
-    property <length> key-h: clamp(unit-w * 0.90, 38px, 56px);
+    property <length> key-h: clamp(unit-w * 0.95, 42px, 60px);
     property <bool> is-compact: unit-w < 44px;
 
     property <string> mode-label:
@@ -37,28 +37,28 @@ export component KeyboardGrid inherits Rectangle {
         "Top-right: Shift";
 
     property <color> mode-bg:
-        root.active-layer == 1 ? (AppTheme.is-dark ? #1e1b4b : #eef2ff) :
-        root.active-layer == 2 ? (AppTheme.is-dark ? #083344 : #ecfeff) :
-        root.active-layer == 3 ? (AppTheme.is-dark ? #2e1065 : #f5f3ff) :
-        (AppTheme.is-dark ? #0c4a6e : #eef6ff);
+        root.active-layer == 1 ? (AppTheme.is-dark ? #172554 : #eff6ff) :
+        root.active-layer == 2 ? (AppTheme.is-dark ? #451a03 : #fff7ed) :
+        root.active-layer == 3 ? (AppTheme.is-dark ? #3b0764 : #faf5ff) :
+        (AppTheme.is-dark ? #022c22 : #ecfdf5);
 
     property <color> mode-border:
-        root.active-layer == 1 ? #818cf8 :
-        root.active-layer == 2 ? #22d3ee :
-        root.active-layer == 3 ? #a78bfa :
-        #93c5fd;
+        root.active-layer == 1 ? (AppTheme.is-dark ? #1d4ed8 : #93c5fd) :
+        root.active-layer == 2 ? (AppTheme.is-dark ? #b45309 : #fdba74) :
+        root.active-layer == 3 ? (AppTheme.is-dark ? #7e22ce : #d8b4fe) :
+        (AppTheme.is-dark ? #047857 : #6ee7b7);
 
     property <color> mode-fg:
-        root.active-layer == 1 ? (AppTheme.is-dark ? #a5b4fc : #4338ca) :
-        root.active-layer == 2 ? (AppTheme.is-dark ? #67e8f9 : #0e7490) :
-        root.active-layer == 3 ? (AppTheme.is-dark ? #c4b5fd : #6d28d9) :
-        (AppTheme.is-dark ? #7dd3fc : #1d4ed8);
+        root.active-layer == 1 ? (AppTheme.is-dark ? #60A5FA : #1D4ED8) :
+        root.active-layer == 2 ? (AppTheme.is-dark ? #FBBF24 : #C2410C) :
+        root.active-layer == 3 ? (AppTheme.is-dark ? #C084FC : #7E22CE) :
+        (AppTheme.is-dark ? #34D399 : #047857);
 
     background: AppTheme.bg-card;
     border-radius: 10px;
     border-width: 1px;
     border-color: AppTheme.border-subtle;
-    min-height: key-h * 5 + 72px;
+    min-height: key-h * 5 + 76px;
 
     VerticalLayout {
         padding: 10px;

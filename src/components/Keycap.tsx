@@ -38,24 +38,24 @@ const LAYER_CHAR_HIGHLIGHTS: Record<
   }
 > = {
   normal: {
-    primaryGlyph: 'text-[#1d4ed8] font-semibold dark:text-sky-400',
-    modActiveText: 'text-[#1d4ed8] font-semibold dark:text-sky-400',
-    modDot: 'bg-[#2563eb] dark:bg-sky-400',
+    primaryGlyph: 'text-[#047857] font-semibold dark:text-[#34D399]',
+    modActiveText: 'text-[#047857] font-semibold dark:text-[#34D399]',
+    modDot: 'bg-[#047857] dark:bg-[#34D399]',
   },
   shift: {
-    primaryGlyph: 'text-[#4338ca] font-semibold dark:text-indigo-400',
-    modActiveText: 'text-[#4338ca] font-semibold dark:text-indigo-400',
-    modDot: 'bg-[#4f46e5] dark:bg-indigo-400',
+    primaryGlyph: 'text-[#1D4ED8] font-semibold dark:text-[#60A5FA]',
+    modActiveText: 'text-[#1D4ED8] font-semibold dark:text-[#60A5FA]',
+    modDot: 'bg-[#1D4ED8] dark:bg-[#60A5FA]',
   },
   altgr: {
-    primaryGlyph: 'text-[#0e7490] font-semibold dark:text-cyan-400',
-    modActiveText: 'text-[#0e7490] font-semibold dark:text-cyan-400',
-    modDot: 'bg-[#0891b2] dark:bg-cyan-400',
+    primaryGlyph: 'text-[#C2410C] font-semibold dark:text-[#FBBF24]',
+    modActiveText: 'text-[#C2410C] font-semibold dark:text-[#FBBF24]',
+    modDot: 'bg-[#C2410C] dark:bg-[#FBBF24]',
   },
   shift_altgr: {
-    primaryGlyph: 'text-[#6d28d9] font-semibold dark:text-violet-400',
-    modActiveText: 'text-[#6d28d9] font-semibold dark:text-violet-400',
-    modDot: 'bg-[#7c3aed] dark:bg-violet-400',
+    primaryGlyph: 'text-[#7E22CE] font-semibold dark:text-[#C084FC]',
+    modActiveText: 'text-[#7E22CE] font-semibold dark:text-[#C084FC]',
+    modDot: 'bg-[#7E22CE] dark:bg-[#C084FC]',
   },
 };
 
@@ -88,8 +88,9 @@ export const Keycap: React.FC<KeycapProps> = ({
 
   const flexStyle = { flex: `${keyDef.widthUnits} 1 0%` };
 
-  // Identical uniform font size across every keycap & glyph
-  const uniformFont = 'text-[12px] sm:text-[14px] leading-none font-normal';
+  const usLabelFont = 'text-[11px] sm:text-[12px] leading-none font-normal';
+  const banglaSecondaryFont = 'text-[13px] sm:text-[15px] leading-none font-normal';
+  const banglaPrimaryFont = 'text-[16px] sm:text-[19px] leading-none';
 
   if (keyDef.isModifier) {
     const isAltGrKey = keyDef.code === 'AltRight';
@@ -107,7 +108,7 @@ export const Keycap: React.FC<KeycapProps> = ({
       return (
         <div
           style={flexStyle}
-          className={`relative flex h-11 sm:h-12 md:h-[54px] min-w-0 items-center rounded-[5px] border shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors duration-150 select-none cursor-default ${alignClass} ${uniformFont} ${
+          className={`relative flex h-12 sm:h-[54px] md:h-[58px] min-w-0 items-center rounded-[5px] border shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors duration-150 select-none cursor-default ${alignClass} text-[12px] sm:text-[13px] leading-none font-normal ${
             isPressed
               ? 'border-sky-600 bg-sky-100 text-sky-900 dark:border-sky-400 dark:bg-sky-900/50 dark:text-sky-100'
               : 'border-[#cfcfcf] bg-[#e7e7e7] text-[#1a1a1a] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'
@@ -124,7 +125,7 @@ export const Keycap: React.FC<KeycapProps> = ({
         style={flexStyle}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => onSelect(keyDef.code)}
-        className={`relative flex h-11 sm:h-12 md:h-[54px] min-w-0 cursor-pointer items-center rounded-[5px] border shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors duration-150 select-none focus-visible:outline-2 focus-visible:outline-indigo-600 ${alignClass} ${uniformFont} ${
+        className={`relative flex h-12 sm:h-[54px] md:h-[58px] min-w-0 cursor-pointer items-center rounded-[5px] border shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors duration-150 select-none focus-visible:outline-2 focus-visible:outline-indigo-600 ${alignClass} text-[12px] sm:text-[13px] leading-none font-normal ${
           isPressed
             ? 'border-sky-600 bg-sky-100 text-sky-900 dark:border-sky-400 dark:bg-sky-900/50 dark:text-sky-100'
             : 'border-[#cfcfcf] bg-white text-slate-600 hover:bg-[#d8fad8] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:bg-emerald-950/70'
@@ -152,7 +153,7 @@ export const Keycap: React.FC<KeycapProps> = ({
         if (preventFocusSteal) e.preventDefault();
       }}
       onClick={() => onSelect(keyDef.code)}
-      className={`relative flex h-11 sm:h-12 md:h-[54px] min-w-0 flex-col justify-between rounded-[5px] border px-1.5 py-1.5 text-left shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors duration-150 select-none focus-visible:outline-2 focus-visible:outline-indigo-600 ${
+      className={`relative flex h-12 sm:h-[54px] md:h-[58px] min-w-0 flex-col justify-between rounded-[5px] border px-1.5 py-1 text-left shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors duration-150 select-none focus-visible:outline-2 focus-visible:outline-indigo-600 ${
         isPressed
           ? 'border-sky-600 bg-sky-100 dark:border-sky-400 dark:bg-sky-900/60'
           : isSelected
@@ -163,7 +164,7 @@ export const Keycap: React.FC<KeycapProps> = ({
     >
       <div className="flex w-full items-start justify-between">
         <span
-          className={`font-bengali ${uniformFont} ${
+          className={`font-bengali ${usLabelFont} ${
             hasDualUsLabels && !isShiftMode
               ? 'text-slate-400 dark:text-neutral-500'
               : 'text-[#1a1a1a] dark:text-neutral-100'
@@ -173,7 +174,7 @@ export const Keycap: React.FC<KeycapProps> = ({
         </span>
         {topRight.text && (
           <span
-            className={`font-bengali ${uniformFont} text-slate-400 dark:text-neutral-500 ${
+            className={`font-bengali ${banglaSecondaryFont} text-slate-400 dark:text-neutral-500 ${
               topRight.isSpecial ? 'underline decoration-dotted underline-offset-2' : ''
             }`}
           >
@@ -184,7 +185,7 @@ export const Keycap: React.FC<KeycapProps> = ({
 
       <div className="flex w-full items-end justify-between">
         <span
-          className={`font-bengali ${uniformFont} ${
+          className={`font-bengali ${usLabelFont} ${
             isShiftMode
               ? 'text-slate-400 dark:text-neutral-500'
               : 'text-[#1a1a1a] dark:text-neutral-200'
@@ -193,7 +194,7 @@ export const Keycap: React.FC<KeycapProps> = ({
           {hasDualUsLabels ? keyDef.labelNormal : ''}
         </span>
         <span
-          className={`font-bengali ${uniformFont} ${
+          className={`font-bengali ${banglaPrimaryFont} ${
             primary.isSpecial
               ? `${charHighlight.primaryGlyph} underline decoration-dotted underline-offset-2`
               : charHighlight.primaryGlyph

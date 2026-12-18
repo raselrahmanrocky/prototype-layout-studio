@@ -26,34 +26,34 @@ const LAYER_MODE_META: Record<
   normal: {
     label: 'Normal Mode',
     activePositionLabel: 'Bottom-right: Normal',
-    activeTextClass: 'text-[#1d4ed8] dark:text-sky-400',
+    activeTextClass: 'text-[#047857] dark:text-[#34D399]',
     secondaryHint: 'Top-right: Shift',
     badgeClass:
-      'border-[#93c5fd] bg-[#eef6ff] text-[#1d4ed8] dark:border-sky-700/70 dark:bg-sky-950/60 dark:text-sky-300',
+      'border-[#6ee7b7] bg-[#ecfdf5] text-[#047857] dark:border-emerald-700/70 dark:bg-emerald-950/60 dark:text-[#34D399]',
   },
   shift: {
     label: 'Shift Mode',
     activePositionLabel: 'Bottom-right: Shift',
-    activeTextClass: 'text-[#4338ca] dark:text-indigo-400',
+    activeTextClass: 'text-[#1D4ED8] dark:text-[#60A5FA]',
     secondaryHint: 'Top-right: Normal',
     badgeClass:
-      'border-[#818cf8] bg-[#eef2ff] text-[#3730a3] dark:border-indigo-700/70 dark:bg-indigo-950/60 dark:text-indigo-300',
+      'border-[#93c5fd] bg-[#eff6ff] text-[#1D4ED8] dark:border-blue-700/70 dark:bg-blue-950/60 dark:text-[#60A5FA]',
   },
   altgr: {
     label: 'AltGr / Link Mode',
     activePositionLabel: 'Bottom-right: AltGr / Link',
-    activeTextClass: 'text-[#0e7490] dark:text-cyan-400',
+    activeTextClass: 'text-[#C2410C] dark:text-[#FBBF24]',
     secondaryHint: 'Top-right: Shift+AltGr',
     badgeClass:
-      'border-[#22d3ee] bg-[#ecfeff] text-[#0e7490] dark:border-cyan-700/70 dark:bg-cyan-950/60 dark:text-cyan-300',
+      'border-[#fdba74] bg-[#fff7ed] text-[#C2410C] dark:border-amber-700/70 dark:bg-amber-950/60 dark:text-[#FBBF24]',
   },
   shift_altgr: {
     label: 'Shift + AltGr / Link Mode',
     activePositionLabel: 'Bottom-right: Shift+AltGr / Link',
-    activeTextClass: 'text-[#6d28d9] dark:text-violet-400',
+    activeTextClass: 'text-[#7E22CE] dark:text-[#C084FC]',
     secondaryHint: 'Top-right: AltGr',
     badgeClass:
-      'border-[#a78bfa] bg-[#f5f3ff] text-[#5b21b6] dark:border-violet-700/70 dark:bg-violet-950/60 dark:text-violet-300',
+      'border-[#d8b4fe] bg-[#faf5ff] text-[#7E22CE] dark:border-purple-700/70 dark:bg-purple-950/60 dark:text-[#C084FC]',
   },
 };
 
