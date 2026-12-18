@@ -33,9 +33,9 @@ const LAYER_MODE_META: Record<
   },
   shift: {
     label: 'Shift Mode',
-    activePositionLabel: 'Bottom-right: Shift',
+    activePositionLabel: 'Top-right: Shift',
     activeTextClass: 'text-[#1D4ED8] dark:text-[#60A5FA]',
-    secondaryHint: 'Top-right: Normal',
+    secondaryHint: 'Bottom-right: Normal',
     badgeClass:
       'border-[#93c5fd] bg-[#eff6ff] text-[#1D4ED8] dark:border-blue-700/70 dark:bg-blue-950/60 dark:text-[#60A5FA]',
   },
@@ -49,9 +49,9 @@ const LAYER_MODE_META: Record<
   },
   shift_altgr: {
     label: 'Shift + AltGr / Link Mode',
-    activePositionLabel: 'Bottom-right: Shift+AltGr / Link',
+    activePositionLabel: 'Top-right: Shift+AltGr / Link',
     activeTextClass: 'text-[#7E22CE] dark:text-[#C084FC]',
-    secondaryHint: 'Top-right: AltGr',
+    secondaryHint: 'Bottom-right: AltGr',
     badgeClass:
       'border-[#d8b4fe] bg-[#faf5ff] text-[#7E22CE] dark:border-purple-700/70 dark:bg-purple-950/60 dark:text-[#C084FC]',
   },

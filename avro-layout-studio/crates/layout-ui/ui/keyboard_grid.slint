@@ -25,15 +25,15 @@ export component KeyboardGrid inherits Rectangle {
         "Normal Mode";
 
     property <string> active-position-label:
-        root.active-layer == 1 ? "Bottom-right: Shift" :
+        root.active-layer == 1 ? "Top-right: Shift" :
         root.active-layer == 2 ? "Bottom-right: AltGr / Link" :
-        root.active-layer == 3 ? "Bottom-right: Shift+AltGr / Link" :
+        root.active-layer == 3 ? "Top-right: Shift+AltGr / Link" :
         "Bottom-right: Normal";
 
     property <string> secondary-hint-label:
-        root.active-layer == 1 ? "Top-right: Normal" :
+        root.active-layer == 1 ? "Bottom-right: Normal" :
         root.active-layer == 2 ? "Top-right: Shift+AltGr" :
-        root.active-layer == 3 ? "Top-right: AltGr" :
+        root.active-layer == 3 ? "Bottom-right: AltGr" :
         "Top-right: Shift";
 
     property <color> mode-bg:

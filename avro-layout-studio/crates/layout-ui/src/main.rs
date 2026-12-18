@@ -80,19 +80,17 @@ fn build_row_model(state: &AppState, row_idx: usize) -> ModelRc<KeycapData> {
         .map(|k| {
             let mapping = state.doc.keymap.get(k.code);
             let primary_glyph = mapping
-                .map(|m| format_keycap_glyph(m.get(state.active_layer)))
+                .map(|m| {
+                    let raw = if is_altgr { &m.altgr } else { &m.normal };
+                    format_keycap_glyph(raw)
+                })
                 .unwrap_or_default();
             let hint_normal = mapping
                 .map(|m| format_keycap_glyph(&m.normal))
                 .unwrap_or_default();
             let hint_shift = mapping
                 .map(|m| {
-                    let raw = match state.active_layer {
-                        KeyLayer::Normal => &m.shift,
-                        KeyLayer::Shift => &m.normal,
-                        KeyLayer::AltGr | KeyLayer::LinkNormal => &m.shift_altgr,
-                        KeyLayer::ShiftAltGr | KeyLayer::LinkShift => &m.altgr,
-                    };
+                    let raw = if is_altgr { &m.shift_altgr } else { &m.shift };
                     format_keycap_glyph(raw)
                 })
                 .unwrap_or_default();

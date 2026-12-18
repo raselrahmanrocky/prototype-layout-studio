@@ -32,28 +32,28 @@ const RIGHT_ALIGNED_MODS = new Set(['Backspace', 'Enter', 'ShiftRight', 'Control
 const LAYER_CHAR_HIGHLIGHTS: Record<
   KeyLayer,
   {
-    primaryGlyph: string;
+    activeGlyph: string;
     modActiveText: string;
     modDot: string;
   }
 > = {
   normal: {
-    primaryGlyph: 'text-[#047857] font-semibold dark:text-[#34D399]',
+    activeGlyph: 'text-[#047857] font-semibold dark:text-[#34D399]',
     modActiveText: 'text-[#047857] font-semibold dark:text-[#34D399]',
     modDot: 'bg-[#047857] dark:bg-[#34D399]',
   },
   shift: {
-    primaryGlyph: 'text-[#1D4ED8] font-semibold dark:text-[#60A5FA]',
+    activeGlyph: 'text-[#1D4ED8] font-semibold dark:text-[#60A5FA]',
     modActiveText: 'text-[#1D4ED8] font-semibold dark:text-[#60A5FA]',
     modDot: 'bg-[#1D4ED8] dark:bg-[#60A5FA]',
   },
   altgr: {
-    primaryGlyph: 'text-[#C2410C] font-semibold dark:text-[#FBBF24]',
+    activeGlyph: 'text-[#C2410C] font-semibold dark:text-[#FBBF24]',
     modActiveText: 'text-[#C2410C] font-semibold dark:text-[#FBBF24]',
     modDot: 'bg-[#C2410C] dark:bg-[#FBBF24]',
   },
   shift_altgr: {
-    primaryGlyph: 'text-[#7E22CE] font-semibold dark:text-[#C084FC]',
+    activeGlyph: 'text-[#7E22CE] font-semibold dark:text-[#C084FC]',
     modActiveText: 'text-[#7E22CE] font-semibold dark:text-[#C084FC]',
     modDot: 'bg-[#7E22CE] dark:bg-[#C084FC]',
   },
@@ -70,27 +70,25 @@ export const Keycap: React.FC<KeycapProps> = ({
   preventFocusSteal = false,
   onSelect,
 }) => {
-  const primaryRaw = mapping ? mapping[activeLayer] ?? '' : '';
-  const topRightRaw =
-    activeLayer === 'altgr'
-      ? mapping?.shift_altgr ?? ''
-      : activeLayer === 'shift_altgr'
-        ? mapping?.altgr ?? ''
-        : activeLayer === 'shift'
-          ? mapping?.normal ?? ''
-          : mapping?.shift ?? '';
+  const isAltGrMode = activeLayer === 'altgr' || activeLayer === 'shift_altgr';
+  const isShiftMode = activeLayer === 'shift' || activeLayer === 'shift_altgr';
 
-  const primary = formatKeycapGlyph(primaryRaw);
+  // Fixed positional rules:
+  // Bottom-right always holds Normal (or AltGr / Link+Normal in AltGr bank)
+  // Top-right always holds Shift (or Shift+AltGr / Link+Shift in AltGr bank)
+  const bottomRightRaw = isAltGrMode ? mapping?.altgr ?? '' : mapping?.normal ?? '';
+  const topRightRaw = isAltGrMode ? mapping?.shift_altgr ?? '' : mapping?.shift ?? '';
+
+  const bottomRight = formatKeycapGlyph(bottomRightRaw);
   const topRight = formatKeycapGlyph(topRightRaw);
   const hasDualUsLabels = keyDef.labelShift !== keyDef.labelNormal;
-  const isShiftMode = activeLayer === 'shift' || activeLayer === 'shift_altgr';
   const charHighlight = LAYER_CHAR_HIGHLIGHTS[activeLayer];
 
   const flexStyle = { flex: `${keyDef.widthUnits} 1 0%` };
 
   const usLabelFont = 'text-[11px] sm:text-[12px] leading-none font-normal';
-  const banglaSecondaryFont = 'text-[13px] sm:text-[15px] leading-none font-normal';
-  const banglaPrimaryFont = 'text-[16px] sm:text-[19px] leading-none';
+  const banglaMutedFont = 'text-[13px] sm:text-[15px] leading-none font-normal text-slate-400 dark:text-neutral-500';
+  const banglaActiveFont = `text-[16px] sm:text-[18px] leading-none ${charHighlight.activeGlyph}`;
 
   if (keyDef.isModifier) {
     const isAltGrKey = keyDef.code === 'AltRight';
@@ -174,9 +172,9 @@ export const Keycap: React.FC<KeycapProps> = ({
         </span>
         {topRight.text && (
           <span
-            className={`font-bengali ${banglaSecondaryFont} text-slate-400 dark:text-neutral-500 ${
-              topRight.isSpecial ? 'underline decoration-dotted underline-offset-2' : ''
-            }`}
+            className={`font-bengali ${
+              isShiftMode ? banglaActiveFont : banglaMutedFont
+            } ${topRight.isSpecial ? 'underline decoration-dotted underline-offset-2' : ''}`}
           >
             {topRight.text}
           </span>
@@ -193,15 +191,15 @@ export const Keycap: React.FC<KeycapProps> = ({
         >
           {hasDualUsLabels ? keyDef.labelNormal : ''}
         </span>
-        <span
-          className={`font-bengali ${banglaPrimaryFont} ${
-            primary.isSpecial
-              ? `${charHighlight.primaryGlyph} underline decoration-dotted underline-offset-2`
-              : charHighlight.primaryGlyph
-          }`}
-        >
-          {primary.text}
-        </span>
+        {bottomRight.text && (
+          <span
+            className={`font-bengali ${
+              !isShiftMode ? banglaActiveFont : banglaMutedFont
+            } ${bottomRight.isSpecial ? 'underline decoration-dotted underline-offset-2' : ''}`}
+          >
+            {bottomRight.text}
+          </span>
+        )}
       </div>
     </button>
   );
