@@ -352,8 +352,29 @@ fn main() -> Result<(), slint::PlatformError> {
         window.on_set_layer(move |idx| {
             let mut s = st.borrow_mut();
             s.active_layer = layer_from_index(idx);
+            let target_idx = index_from_layer(s.active_layer);
             if let Some(win) = w.upgrade() {
                 sync_all_ui(&win, &s);
+                win.invoke_focus_active_layer_input(target_idx);
+            }
+        });
+    }
+
+    {
+        let w = window.as_weak();
+        let st = state.clone();
+        window.on_cycle_layer(move || {
+            let mut s = st.borrow_mut();
+            s.active_layer = match s.active_layer {
+                KeyLayer::Normal => KeyLayer::Shift,
+                KeyLayer::Shift => KeyLayer::AltGr,
+                KeyLayer::AltGr | KeyLayer::LinkNormal => KeyLayer::ShiftAltGr,
+                KeyLayer::ShiftAltGr | KeyLayer::LinkShift => KeyLayer::Normal,
+            };
+            let target_idx = index_from_layer(s.active_layer);
+            if let Some(win) = w.upgrade() {
+                sync_all_ui(&win, &s);
+                win.invoke_focus_active_layer_input(target_idx);
             }
         });
     }
@@ -369,8 +390,10 @@ fn main() -> Result<(), slint::PlatformError> {
                 KeyLayer::Shift => KeyLayer::ShiftAltGr,
                 _ => KeyLayer::AltGr,
             };
+            let target_idx = index_from_layer(s.active_layer);
             if let Some(win) = w.upgrade() {
                 sync_all_ui(&win, &s);
+                win.invoke_focus_active_layer_input(target_idx);
             }
         });
     }
@@ -400,8 +423,10 @@ fn main() -> Result<(), slint::PlatformError> {
             } else {
                 return;
             }
+            let target_idx = index_from_layer(s.active_layer);
             if let Some(win) = w.upgrade() {
                 sync_all_ui(&win, &s);
+                win.invoke_focus_active_layer_input(target_idx);
             }
         });
     }

@@ -10,6 +10,7 @@ interface KeyboardGridProps {
   pressedKeys: Set<string>;
   preventFocusSteal?: boolean;
   onKeyClick: (code: string) => void;
+  onCycleLayer?: () => void;
 }
 
 const LAYER_MODE_META: Record<
@@ -45,6 +46,7 @@ export const KeyboardGrid: React.FC<KeyboardGridProps> = ({
   pressedKeys,
   preventFocusSteal = false,
   onKeyClick,
+  onCycleLayer,
 }) => {
   const isAltGrActive = activeLayer === 'altgr' || activeLayer === 'shift_altgr';
   const isShiftActive = activeLayer === 'shift' || activeLayer === 'shift_altgr';
@@ -53,11 +55,15 @@ export const KeyboardGrid: React.FC<KeyboardGridProps> = ({
   return (
     <div className="w-full rounded-xl border border-slate-200 bg-white p-2.5 shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
       <div className="mb-2 flex items-center justify-end">
-        <span
-          className={`inline-flex items-center rounded-full border px-3 py-0.5 text-xs font-semibold tracking-tight select-none transition-colors ${modeMeta.badgeClass}`}
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={onCycleLayer}
+          title="Click to cycle keyboard mode (Normal / Shift / AltGr / Shift+AltGr)"
+          className={`inline-flex cursor-pointer items-center rounded-full border px-3 py-0.5 text-xs font-semibold tracking-tight select-none transition-colors hover:brightness-95 dark:hover:brightness-110 ${modeMeta.badgeClass}`}
         >
           {modeMeta.label}
-        </span>
+        </button>
       </div>
 
       <div className="w-full overflow-x-auto rounded-[6px] border border-[#dcdcdc] bg-[#eeeeee] p-1.5 dark:border-neutral-800 dark:bg-neutral-950">

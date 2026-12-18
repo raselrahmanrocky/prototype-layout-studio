@@ -10,6 +10,7 @@ export component KeyboardGrid inherits Rectangle {
     in property <[KeycapData]> row4;
 
     callback key-clicked(string);
+    callback cycle-layer();
 
     property <length> inner-width: max(self.width - 32px, 440px);
     property <length> unit-w: (inner-width - 13 * 3px) / 15.0;
@@ -53,24 +54,33 @@ export component KeyboardGrid inherits Rectangle {
         HorizontalLayout {
             alignment: end;
 
-            Rectangle {
+            TouchArea {
                 height: 24px;
-                min-width: mode-txt.preferred-width + 24px;
-                background: root.mode-bg;
-                border-radius: 12px;
-                border-width: 1px;
-                border-color: root.mode-border;
+                width: mode-badge.preferred-width;
+                mouse-cursor: pointer;
+                clicked => { root.cycle-layer(); }
 
-                mode-txt := Text {
-                    x: 12px;
+                mode-badge := Rectangle {
+                    x: 0px;
                     y: 0px;
-                    height: parent.height;
-                    text: root.mode-label;
-                    font-family: "Kalpurush";
-                    font-size: 12px;
-                    font-weight: 700;
-                    color: root.mode-fg;
-                    vertical-alignment: center;
+                    width: mode-txt.preferred-width + 24px;
+                    height: 24px;
+                    background: root.mode-bg;
+                    border-radius: 12px;
+                    border-width: 1px;
+                    border-color: root.mode-border;
+
+                    mode-txt := Text {
+                        x: 12px;
+                        y: 0px;
+                        height: parent.height;
+                        text: root.mode-label;
+                        font-family: "Kalpurush";
+                        font-size: 12px;
+                        font-weight: 700;
+                        color: root.mode-fg;
+                        vertical-alignment: center;
+                    }
                 }
             }
         }

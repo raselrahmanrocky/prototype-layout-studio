@@ -7,7 +7,9 @@ import type { ValidationIssue } from '../core/validator';
 interface EditorSidebarProps {
   doc: LayoutDocument;
   selectedKey: string | null;
+  activeLayer: KeyLayer;
   focusedLayer: KeyLayer;
+  autoFocusRequest: number;
   issues: ValidationIssue[];
   onSetFocusedLayer: (layer: KeyLayer) => void;
   onUpdateKeyLayer: (keyCode: string, layer: KeyLayer, value: string) => void;
@@ -50,7 +52,9 @@ type SidebarTab = 'key' | 'sequences' | 'rules' | 'meta';
 export const EditorSidebar: React.FC<EditorSidebarProps> = ({
   doc,
   selectedKey,
+  activeLayer,
   focusedLayer,
+  autoFocusRequest,
   issues,
   onSetFocusedLayer,
   onUpdateKeyLayer,
@@ -73,10 +77,30 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
 
   const inputsContainerRef = useRef<HTMLDivElement>(null);
   const helpersContainerRef = useRef<HTMLDivElement>(null);
+  const inputRefs = useRef<Partial<Record<KeyLayer, HTMLInputElement | null>>>({});
+  const lastHandledFocusReq = useRef(0);
 
   useEffect(() => {
     setActiveInputLayer(null);
   }, [selectedKey, tab]);
+
+  useEffect(() => {
+    if (autoFocusRequest === 0 || autoFocusRequest === lastHandledFocusReq.current) return;
+    lastHandledFocusReq.current = autoFocusRequest;
+    if (tab !== 'key' || !selectedKey) return;
+    const target = activeLayer;
+    const raf = requestAnimationFrame(() => {
+      const el = inputRefs.current[target];
+      if (el) {
+        el.focus();
+        const len = el.value.length;
+        el.setSelectionRange(len, len);
+        setActiveInputLayer(target);
+        onSetFocusedLayer(target);
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [autoFocusRequest, activeLayer, onSetFocusedLayer, selectedKey, tab]);
 
   useEffect(() => {
     if (!activeInputLayer) return;
@@ -220,6 +244,9 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
                           )}
                         </div>
                         <input
+                          ref={(el) => {
+                            inputRefs.current[layer.id] = el;
+                          }}
                           type="text"
                           value={val}
                           onFocus={() => {

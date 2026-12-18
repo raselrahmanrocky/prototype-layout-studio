@@ -78,6 +78,7 @@ export component MainWindow inherits Window {
     callback save-layout();
     callback export-obk-layout();
     callback set-layer(int);
+    callback cycle-layer();
     callback toggle-altgr();
     callback key-clicked(string);
     callback global-key-pressed(string, bool, bool, bool);
@@ -97,6 +98,16 @@ export component MainWindow inherits Window {
     callback copy-preview();
 
     property <bool> is-wide: root.width >= 1040px;
+
+    public function focus-active-layer-input(layer: int) {
+        if (root.editor-mode) {
+            if (root.is-wide) {
+                sidebar-wide.focus-layer-input(layer);
+            } else {
+                sidebar-narrow.focus-layer-input(layer);
+            }
+        }
+    }
 
     global-focus := FocusScope {
         key-pressed(event) => {
@@ -202,6 +213,7 @@ export component MainWindow inherits Window {
                     row3: root.row3;
                     row4: root.row4;
                     key-clicked(code) => { root.key-clicked(code); }
+                    cycle-layer => { root.cycle-layer(); }
                 }
 
                 if !root.editor-mode : Rectangle {
@@ -237,7 +249,7 @@ export component MainWindow inherits Window {
                 }
             }
 
-            if root.editor-mode : EditorSidebar {
+            if root.editor-mode : sidebar-wide := EditorSidebar {
                 width: 360px;
                 selected-key-code: root.selected-key-code;
                 selected-key-label: root.selected-key-label;
@@ -298,6 +310,7 @@ export component MainWindow inherits Window {
                     row3: root.row3;
                     row4: root.row4;
                     key-clicked(code) => { root.key-clicked(code); }
+                    cycle-layer => { root.cycle-layer(); }
                 }
 
                 if !root.editor-mode : Rectangle {
@@ -331,7 +344,7 @@ export component MainWindow inherits Window {
                     copy-preview => { root.copy-preview(); }
                 }
 
-                if root.editor-mode : EditorSidebar {
+                if root.editor-mode : sidebar-narrow := EditorSidebar {
                     min-height: 420px;
                     selected-key-code: root.selected-key-code;
                     selected-key-label: root.selected-key-label;

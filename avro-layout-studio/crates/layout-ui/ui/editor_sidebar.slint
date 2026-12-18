@@ -63,6 +63,21 @@ export component EditorSidebar inherits Rectangle {
     callback update-behaviors();
     callback update-metadata();
 
+    public function focus-layer-input(layer: int) {
+        if (root.active-tab == 0 && root.selected-key-code != "") {
+            root.focused-layer-index = layer;
+            if (layer == 1) {
+                input-shift.focus();
+            } else if (layer == 2) {
+                input-altgr.focus();
+            } else if (layer == 3) {
+                input-shift-altgr.focus();
+            } else {
+                input-normal.focus();
+            }
+        }
+    }
+
     property <[string]> helper-chars: [
         "্", "্য", "্র", "র্", "ৎ", "ং", "ঃ", "ঁ",
         "া", "ি", "ী", "ু", "ূ", "ৃ", "ে", "ৈ", "ো", "ৌ",
@@ -180,7 +195,7 @@ export component EditorSidebar inherits Rectangle {
                             HorizontalLayout {
                                 spacing: 6px;
                                 Text { text: "Normal"; width: 112px; font-size: 12px; font-weight: 500; color: AppTheme.text-primary; vertical-alignment: center; }
-                                LineEdit {
+                                input-normal := LineEdit {
                                     horizontal-stretch: 1;
                                     placeholder-text: "Empty";
                                     text <=> root.layer-normal;
@@ -196,7 +211,7 @@ export component EditorSidebar inherits Rectangle {
                             HorizontalLayout {
                                 spacing: 6px;
                                 Text { text: "Shift"; width: 112px; font-size: 12px; font-weight: 500; color: AppTheme.text-primary; vertical-alignment: center; }
-                                LineEdit {
+                                input-shift := LineEdit {
                                     horizontal-stretch: 1;
                                     placeholder-text: "Empty";
                                     text <=> root.layer-shift;
@@ -217,7 +232,7 @@ export component EditorSidebar inherits Rectangle {
                                     Text { text: "AltGr / Link"; font-size: 12px; font-weight: 500; color: AppTheme.text-primary; }
                                     Text { text: "AltGr or Link+Normal"; font-size: 10px; color: AppTheme.text-secondary; }
                                 }
-                                LineEdit {
+                                input-altgr := LineEdit {
                                     horizontal-stretch: 1;
                                     placeholder-text: "Empty";
                                     text <=> root.layer-altgr;
@@ -238,7 +253,7 @@ export component EditorSidebar inherits Rectangle {
                                     Text { text: "Shift+AltGr / Link"; font-size: 12px; font-weight: 500; color: AppTheme.text-primary; }
                                     Text { text: "Shift+AltGr or Link+Shift"; font-size: 10px; color: AppTheme.text-secondary; }
                                 }
-                                LineEdit {
+                                input-shift-altgr := LineEdit {
                                     horizontal-stretch: 1;
                                     placeholder-text: "Empty";
                                     text <=> root.layer-shift-altgr;

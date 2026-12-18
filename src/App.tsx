@@ -35,6 +35,7 @@ export default function App() {
   const [activeLayer, setActiveLayer] = useState<KeyLayer>('normal');
   const [selectedKey, setSelectedKey] = useState<string | null>('KeyJ');
   const [focusedLayer, setFocusedLayer] = useState<KeyLayer>('normal');
+  const [autoFocusRequest, setAutoFocusRequest] = useState(0);
   const [pressedKeys, setPressedKeys] = useState<Set<string>>(new Set());
 
   const [previewFocused, setPreviewFocused] = useState(false);
@@ -142,12 +143,33 @@ export default function App() {
 
   const handleToggleAltGr = useCallback(() => {
     setActiveLayer((prev) => {
-      if (prev === 'altgr') return 'normal';
-      if (prev === 'shift_altgr') return 'shift';
-      if (prev === 'shift') return 'shift_altgr';
-      return 'altgr';
+      const next: KeyLayer =
+        prev === 'altgr'
+          ? 'normal'
+          : prev === 'shift_altgr'
+            ? 'shift'
+            : prev === 'shift'
+              ? 'shift_altgr'
+              : 'altgr';
+      setFocusedLayer(next);
+      return next;
     });
-  }, []);
+    if (editorMode && !previewFocused) {
+      setAutoFocusRequest((n) => n + 1);
+    }
+  }, [editorMode, previewFocused]);
+
+  const handleCycleLayer = useCallback(() => {
+    setActiveLayer((prev) => {
+      const idx = KEY_LAYERS.findIndex((l) => l.id === prev);
+      const next = KEY_LAYERS[(idx + 1) % KEY_LAYERS.length].id;
+      setFocusedLayer(next);
+      return next;
+    });
+    if (editorMode && !previewFocused) {
+      setAutoFocusRequest((n) => n + 1);
+    }
+  }, [editorMode, previewFocused]);
 
   const handleSimulatorKey = useCallback(
     (keyCode: string, shift: boolean, altgr: boolean, selStart?: number, selEnd?: number) => {
@@ -206,10 +228,7 @@ export default function App() {
 
       if (e.key === 'Tab' && !isTextInput) {
         e.preventDefault();
-        setActiveLayer((prev) => {
-          const idx = KEY_LAYERS.findIndex((l) => l.id === prev);
-          return KEY_LAYERS[(idx + 1) % KEY_LAYERS.length].id;
-        });
+        handleCycleLayer();
         return;
       }
 
@@ -275,7 +294,7 @@ export default function App() {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onWindowBlur);
     };
-  }, [activeLayer, doc, editorMode, handleOpenClick, handleSaveJson, handleToggleAltGr, previewFocused]);
+  }, [activeLayer, doc, editorMode, handleCycleLayer, handleOpenClick, handleSaveJson, handleToggleAltGr, previewFocused]);
 
   const handlePresetChange = (id: string) => {
     setActivePresetId(id);
@@ -314,6 +333,9 @@ export default function App() {
         setFocusedLayer(next);
         return next;
       });
+      if (editorMode && !previewFocused) {
+        setAutoFocusRequest((n) => n + 1);
+      }
       return;
     }
     if (code === 'ShiftLeft' || code === 'ShiftRight') {
@@ -329,6 +351,9 @@ export default function App() {
         setFocusedLayer(next);
         return next;
       });
+      if (editorMode && !previewFocused) {
+        setAutoFocusRequest((n) => n + 1);
+      }
       return;
     }
     const def = findPhysicalKey(code);
@@ -345,7 +370,9 @@ export default function App() {
       return;
     }
     setSelectedKey(code);
-    if (!editorMode) {
+    if (editorMode) {
+      setAutoFocusRequest((n) => n + 1);
+    } else {
       const mapped = doc.keymap[code]?.[activeLayer] ?? '';
       const cp = Array.from(mapped)
         .map((c) => `U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`)
@@ -547,8 +574,9 @@ export default function App() {
                   activeLayer={activeLayer}
                   selectedKey={editorMode ? selectedKey : null}
                   pressedKeys={pressedKeys}
-                  preventFocusSteal={previewFocused}
+                  preventFocusSteal={previewFocused || editorMode}
                   onKeyClick={handleKeyClick}
+                  onCycleLayer={handleCycleLayer}
                 />
 
                 {!editorMode && (
@@ -587,7 +615,9 @@ export default function App() {
                 <EditorSidebar
                   doc={doc}
                   selectedKey={selectedKey}
+                  activeLayer={activeLayer}
                   focusedLayer={focusedLayer}
+                  autoFocusRequest={autoFocusRequest}
                   issues={issues}
                   onSetFocusedLayer={setFocusedLayer}
                   onUpdateKeyLayer={updateKeyLayer}
