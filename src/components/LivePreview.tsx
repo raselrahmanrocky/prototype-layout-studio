@@ -3,12 +3,12 @@ import { Copy, RotateCcw, Check } from 'lucide-react';
 import type { LayoutDocument } from '../core/schema';
 
 interface LivePreviewProps {
-  doc: LayoutDocument;
+  doc?: LayoutDocument;
   text: string;
   cursorTarget: { pos: number; version: number } | null;
   textareaRef?: React.RefObject<HTMLTextAreaElement | null>;
-  lastCodepoint: string;
-  linkArmed: boolean;
+  lastCodepoint?: string;
+  linkArmed?: boolean;
   isFocused: boolean;
   onFocusChange: (focused: boolean) => void;
   onSimulatorKey: (
@@ -42,12 +42,9 @@ const NATIVE_PASSTHROUGH_KEYS = new Set([
 ]);
 
 export const LivePreview: React.FC<LivePreviewProps> = ({
-  doc,
   text,
   cursorTarget,
   textareaRef: externalRef,
-  lastCodepoint,
-  linkArmed,
   isFocused,
   onFocusChange,
   onSimulatorKey,
@@ -66,16 +63,6 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
       el.setSelectionRange(clamped, clamped);
     }
   }, [cursorTarget, text, textareaRef]);
-
-  const activeRules = [
-    doc.behaviors.pre_base_vowel_reordering && 'Pre-base',
-    doc.behaviors.compound_vowels && 'Compound',
-    doc.behaviors.vowel_composition && 'Vowel Comp',
-    doc.behaviors.reph_rule && 'Reph',
-    doc.behaviors.chandrabindu_fix && 'Chandrabindu',
-  ]
-    .filter(Boolean)
-    .join(' · ');
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const altgr = e.getModifierState('AltGraph') || (e.altKey && e.ctrlKey);
@@ -129,28 +116,13 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
   };
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-neutral-800 dark:bg-neutral-900">
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-neutral-100">
-            Live Preview Simulator
-          </h2>
-          {linkArmed && (
-            <span className="font-semibold text-amber-700 dark:text-amber-400">
-              · Link Armed
-            </span>
-          )}
-          {activeRules && (
-            <span className="text-slate-500 dark:text-neutral-400">· {activeRules}</span>
-          )}
-        </div>
+    <section className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-neutral-800 dark:bg-[#141416]">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-neutral-100">
+          Live Preview
+        </h2>
 
-        <div className="flex items-center gap-2">
-          {lastCodepoint && (
-            <span className="font-mono-tabular text-xs font-medium text-sky-700 dark:text-sky-400">
-              {lastCodepoint}
-            </span>
-          )}
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={handleCopy}
@@ -176,7 +148,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
 
       <textarea
         ref={textareaRef}
-        rows={3}
+        rows={4}
         value={text}
         spellCheck={false}
         aria-label="Live Preview Typing Area"
@@ -187,7 +159,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
         onChange={(e) =>
           onDirectTextChange(e.target.value, e.target.selectionStart ?? e.target.value.length)
         }
-        className={`font-bengali block min-h-[84px] w-full resize-y rounded-lg border px-3 py-2 text-lg leading-relaxed text-slate-900 placeholder:font-sans placeholder:text-xs placeholder:text-slate-500 outline-none transition-colors dark:text-neutral-100 dark:placeholder:text-neutral-400 ${
+        className={`font-bengali block min-h-[108px] w-full resize-y rounded-lg border px-3 py-2 text-lg leading-relaxed text-slate-900 placeholder:font-sans placeholder:text-xs placeholder:text-slate-500 outline-none transition-colors dark:text-neutral-100 dark:placeholder:text-neutral-400 ${
           isFocused
             ? 'border-sky-600 bg-white ring-2 ring-sky-600/20 dark:border-sky-400 dark:bg-neutral-950 dark:ring-sky-400/20'
             : 'border-slate-300 bg-slate-50 dark:border-neutral-700 dark:bg-neutral-950'

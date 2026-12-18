@@ -609,14 +609,36 @@ export default function App() {
                 />
 
                 {!editorMode && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-900">
-                    <span className="font-bengali text-sm font-medium text-slate-800 dark:text-neutral-100">
-                      {viewerInspector}
-                    </span>
-                    <span className="text-slate-500 dark:text-neutral-400">
-                      {doc.meta.name || 'Untitled'} · v{doc.meta.version || '1.0.0'}
-                    </span>
-                  </div>
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-900">
+                      <span className="font-bengali text-sm font-medium text-slate-800 dark:text-neutral-100">
+                        {viewerInspector}
+                      </span>
+                      <span className="text-slate-500 dark:text-neutral-400">
+                        {doc.meta.name || 'Untitled'} · v{doc.meta.version || '1.0.0'}
+                      </span>
+                    </div>
+
+                    <LivePreview
+                      doc={doc}
+                      text={previewText}
+                      cursorTarget={cursorTarget}
+                      textareaRef={previewTextareaRef}
+                      lastCodepoint={lastCodepoint}
+                      linkArmed={linkArmed}
+                      isFocused={previewFocused}
+                      onFocusChange={setPreviewFocused}
+                      onSimulatorKey={handleSimulatorKey}
+                      onDirectTextChange={handleDirectTextChange}
+                      onClear={() => {
+                        engineRef.current.clear();
+                        setPreviewText('');
+                        setCursorTarget((prev) => ({ pos: 0, version: (prev?.version ?? 0) + 1 }));
+                        setLastCodepoint('');
+                        setLinkArmed(false);
+                      }}
+                    />
+                  </>
                 )}
 
                 {editorMode && (
@@ -660,38 +682,40 @@ export default function App() {
                     }
                   />
                 )}
-
-                <LivePreview
-                  doc={doc}
-                  text={previewText}
-                  cursorTarget={cursorTarget}
-                  textareaRef={previewTextareaRef}
-                  lastCodepoint={lastCodepoint}
-                  linkArmed={linkArmed}
-                  isFocused={previewFocused}
-                  onFocusChange={setPreviewFocused}
-                  onSimulatorKey={handleSimulatorKey}
-                  onDirectTextChange={handleDirectTextChange}
-                  onClear={() => {
-                    engineRef.current.clear();
-                    setPreviewText('');
-                    setCursorTarget((prev) => ({ pos: 0, version: (prev?.version ?? 0) + 1 }));
-                    setLastCodepoint('');
-                    setLinkArmed(false);
-                  }}
-                />
               </div>
 
               {editorMode && (
-                <EditorSidebar
-                  doc={doc}
-                  selectedKey={selectedKey}
-                  activeLayer={activeLayer}
-                  focusedLayer={focusedLayer}
-                  autoFocusRequest={autoFocusRequest}
-                  onSetFocusedLayer={setFocusedLayer}
-                  onUpdateKeyLayer={updateKeyLayer}
-                />
+                <div className="flex w-full flex-col gap-2.5 lg:w-[360px] lg:shrink-0">
+                  <EditorSidebar
+                    doc={doc}
+                    selectedKey={selectedKey}
+                    activeLayer={activeLayer}
+                    focusedLayer={focusedLayer}
+                    autoFocusRequest={autoFocusRequest}
+                    onSetFocusedLayer={setFocusedLayer}
+                    onUpdateKeyLayer={updateKeyLayer}
+                  />
+
+                  <LivePreview
+                    doc={doc}
+                    text={previewText}
+                    cursorTarget={cursorTarget}
+                    textareaRef={previewTextareaRef}
+                    lastCodepoint={lastCodepoint}
+                    linkArmed={linkArmed}
+                    isFocused={previewFocused}
+                    onFocusChange={setPreviewFocused}
+                    onSimulatorKey={handleSimulatorKey}
+                    onDirectTextChange={handleDirectTextChange}
+                    onClear={() => {
+                      engineRef.current.clear();
+                      setPreviewText('');
+                      setCursorTarget((prev) => ({ pos: 0, version: (prev?.version ?? 0) + 1 }));
+                      setLastCodepoint('');
+                      setLinkArmed(false);
+                    }}
+                  />
+                </div>
               )}
             </div>
           </>

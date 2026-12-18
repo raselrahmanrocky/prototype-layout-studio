@@ -289,7 +289,7 @@ export component MainWindow inherits Window {
                     update-metadata => { root.update-metadata(); }
                 }
 
-                LivePreview {
+                if !root.editor-mode : LivePreview {
                     vertical-stretch: 1;
                     preview-text <=> root.preview-text;
                     last-codepoint: root.last-codepoint;
@@ -302,17 +302,34 @@ export component MainWindow inherits Window {
                 }
             }
 
-            if root.editor-mode : sidebar-wide := EditorSidebar {
+            if root.editor-mode : VerticalLayout {
                 width: 360px;
-                selected-key-code: root.selected-key-code;
-                selected-key-label: root.selected-key-label;
-                focused-layer-index <=> root.focused-layer-index;
-                layer-normal <=> root.layer-normal;
-                layer-shift <=> root.layer-shift;
-                layer-altgr <=> root.layer-altgr;
-                layer-shift-altgr <=> root.layer-shift-altgr;
-                update-key-layer(idx, val) => { root.update-key-layer(idx, val); }
-                insert-helper-char(ch) => { root.insert-helper-char(ch); }
+                spacing: 10px;
+
+                sidebar-wide := EditorSidebar {
+                    width: 360px;
+                    selected-key-code: root.selected-key-code;
+                    selected-key-label: root.selected-key-label;
+                    focused-layer-index <=> root.focused-layer-index;
+                    layer-normal <=> root.layer-normal;
+                    layer-shift <=> root.layer-shift;
+                    layer-altgr <=> root.layer-altgr;
+                    layer-shift-altgr <=> root.layer-shift-altgr;
+                    update-key-layer(idx, val) => { root.update-key-layer(idx, val); }
+                    insert-helper-char(ch) => { root.insert-helper-char(ch); }
+                }
+
+                LivePreview {
+                    vertical-stretch: 1;
+                    preview-text <=> root.preview-text;
+                    last-codepoint: root.last-codepoint;
+                    link-armed: root.link-armed;
+                    active-rules-label: root.active-rules-label;
+                    preview-key-pressed(k, s, a) => { root.preview-key-pressed(k, s, a); }
+                    preview-edited(txt) => { root.preview-edited(txt); }
+                    clear-preview => { root.clear-preview(); }
+                    copy-preview => { root.copy-preview(); }
+                }
             }
         }
 

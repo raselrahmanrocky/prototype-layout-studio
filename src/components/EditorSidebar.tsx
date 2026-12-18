@@ -106,7 +106,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
   };
 
   return (
-    <aside className="flex w-full flex-col rounded-xl border border-slate-200 bg-white p-3.5 dark:border-neutral-800 dark:bg-[#141416] lg:w-[360px] lg:shrink-0">
+    <aside className="flex w-full flex-col rounded-xl border border-slate-200 bg-white p-3.5 dark:border-neutral-800 dark:bg-[#141416]">
       {!selectedKey || !selectedKeyDef ? (
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600 dark:border-neutral-800 dark:bg-[#0c0c0e] dark:text-neutral-400">
           Click any mappable keycap on the keyboard grid to inspect and edit its 4 layers. Press{' '}

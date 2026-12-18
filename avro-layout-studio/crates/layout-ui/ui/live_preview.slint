@@ -25,31 +25,11 @@ export component LivePreview inherits Rectangle {
         HorizontalLayout {
             spacing: 8px;
             Text {
-                text: "Live Preview Simulator";
+                text: "Live Preview";
                 font-size: 13px;
                 font-weight: 600;
                 color: AppTheme.text-primary;
-                vertical-alignment: center;
-            }
-            if root.link-armed : Text {
-                text: "Link Armed";
-                font-size: 11px;
-                font-weight: 600;
-                color: AppTheme.warning;
-                vertical-alignment: center;
-            }
-            Text {
-                text: root.active-rules-label;
-                font-size: 11px;
-                color: AppTheme.text-secondary;
                 horizontal-stretch: 1;
-                vertical-alignment: center;
-                overflow: elide;
-            }
-            if root.last-codepoint != "" : Text {
-                text: root.last-codepoint;
-                font-size: 11px;
-                color: AppTheme.accent;
                 vertical-alignment: center;
             }
             Button {
