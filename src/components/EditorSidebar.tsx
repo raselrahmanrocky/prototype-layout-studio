@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Trash2, Plus, Check, X } from 'lucide-react';
 import { findPhysicalKey } from '../core/keys';
 import { KEY_LAYERS, type KeyLayer, type KeySequence, type LayoutDocument } from '../core/schema';
@@ -63,6 +63,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
   onUpdateMeta,
 }) => {
   const [tab, setTab] = useState<SidebarTab>('key');
+  const [activeInputLayer, setActiveInputLayer] = useState<KeyLayer | null>(null);
   const [hideSingleKeys, setHideSingleKeys] = useState(false);
   const [seqFilter, setSeqFilter] = useState('');
   const [newSeqKeys, setNewSeqKeys] = useState('');
@@ -70,13 +71,42 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
   const [newSeqComment, setNewSeqComment] = useState('');
   const [newSeqIsRegex, setNewSeqIsRegex] = useState(false);
 
+  const inputsContainerRef = useRef<HTMLDivElement>(null);
+  const helpersContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setActiveInputLayer(null);
+  }, [selectedKey, tab]);
+
+  useEffect(() => {
+    if (!activeInputLayer) return;
+    const handleOutsideMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      const inInputs =
+        inputsContainerRef.current?.contains(target) &&
+        target instanceof HTMLElement &&
+        target.tagName === 'INPUT';
+      const inHelpers = helpersContainerRef.current?.contains(target);
+      if (!inInputs && !inHelpers) {
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+        setActiveInputLayer(null);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideMouseDown);
+    return () => document.removeEventListener('mousedown', handleOutsideMouseDown);
+  }, [activeInputLayer]);
+
   const selectedKeyDef = selectedKey ? findPhysicalKey(selectedKey) : undefined;
   const currentMapping = selectedKey ? doc.keymap[selectedKey] : undefined;
 
   const insertHelper = (charValue: string) => {
     if (!selectedKey) return;
-    const prev = currentMapping ? currentMapping[focusedLayer] : '';
-    onUpdateKeyLayer(selectedKey, focusedLayer, `${prev}${charValue}`);
+    const targetLayer = activeInputLayer ?? focusedLayer;
+    const prev = currentMapping ? currentMapping[targetLayer] ?? '' : '';
+    onUpdateKeyLayer(selectedKey, targetLayer, `${prev}${charValue}`);
   };
 
   const handleCreateSequence = (e: React.FormEvent) => {
@@ -173,10 +203,10 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
                   </span>
                 </div>
 
-                <div className="space-y-2.5">
+                <div ref={inputsContainerRef} className="space-y-2.5">
                   {KEY_LAYERS.map((layer) => {
                     const val = currentMapping ? currentMapping[layer.id] ?? '' : '';
-                    const isFocused = focusedLayer === layer.id;
+                    const isFocused = activeInputLayer === layer.id;
                     return (
                       <div key={layer.id} className="flex items-center gap-2.5">
                         <div className="w-32 shrink-0">
@@ -192,7 +222,13 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
                         <input
                           type="text"
                           value={val}
-                          onFocus={() => onSetFocusedLayer(layer.id)}
+                          onFocus={() => {
+                            setActiveInputLayer(layer.id);
+                            onSetFocusedLayer(layer.id);
+                          }}
+                          onBlur={() =>
+                            setActiveInputLayer((prev) => (prev === layer.id ? null : prev))
+                          }
                           onChange={(e) => onUpdateKeyLayer(selectedKey, layer.id, e.target.value)}
                           placeholder="Empty"
                           className={`font-bengali h-9 min-w-0 flex-1 rounded-lg border px-3 text-sm outline-none transition-colors ${
@@ -215,12 +251,17 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
                   })}
                 </div>
 
-                <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-neutral-800">
+                <div
+                  ref={helpersContainerRef}
+                  className="space-y-2 border-t border-slate-200 pt-3 dark:border-neutral-800"
+                >
                   <div className="flex items-center justify-between text-xs text-slate-600 dark:text-neutral-400">
                     <span className="font-semibold text-slate-800 dark:text-neutral-200">
                       Bengali Helpers & Special Chars
                     </span>
-                    <span>Target: {KEY_LAYERS.find((l) => l.id === focusedLayer)?.label}</span>
+                    <span>
+                      Target: {KEY_LAYERS.find((l) => l.id === (activeInputLayer ?? focusedLayer))?.label}
+                    </span>
                   </div>
                   <div className="grid grid-cols-5 gap-1.5">
                     {BENGALI_HELPERS.map((h) => (
@@ -228,6 +269,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
                         key={h.title}
                         type="button"
                         title={h.title}
+                        onMouseDown={(e) => e.preventDefault()}
                         onClick={() => insertHelper(h.value)}
                         className="font-bengali flex h-9 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800 hover:border-sky-500 hover:bg-sky-50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:border-sky-400 dark:hover:bg-neutral-700"
                       >
