@@ -389,22 +389,41 @@ fn sync_all_ui(window: &MainWindow, state: &AppState) {
     if state.doc.behaviors.chandrabindu_fix { rules.push("Chandrabindu"); }
     window.set_active_rules_label(SharedString::from(rules.join(" · ")));
 
-    // Sequences model
+    // Sequences model (filtered by sequence_search_query while keeping original indices)
+    let search_query = window.get_sequence_search_query().trim().to_lowercase();
     let seq_items: Vec<SequenceItem> = state
         .doc
         .sequences
         .iter()
         .enumerate()
-        .map(|(idx, s)| SequenceItem {
-            index: idx as i32,
-            input_text: SharedString::from(if s.is_regex {
+        .filter_map(|(idx, s)| {
+            let input_text = if s.is_regex {
                 s.pattern.clone()
             } else {
                 format_sequence_compact(&s.keys)
-            }),
-            is_regex: s.is_regex,
-            output: SharedString::from(s.output.as_str()),
-            enabled: s.enabled,
+            };
+            if !search_query.is_empty() {
+                let matches_input = input_text.to_lowercase().contains(&search_query);
+                let matches_pattern = s.pattern.to_lowercase().contains(&search_query);
+                let matches_keys = s.keys.join("+").to_lowercase().contains(&search_query);
+                let matches_output = s.output.to_lowercase().contains(&search_query);
+                let matches_regex_tag = search_query == "regex" && s.is_regex;
+                if !matches_input
+                    && !matches_pattern
+                    && !matches_keys
+                    && !matches_output
+                    && !matches_regex_tag
+                {
+                    return None;
+                }
+            }
+            Some(SequenceItem {
+                index: idx as i32,
+                input_text: SharedString::from(input_text),
+                is_regex: s.is_regex,
+                output: SharedString::from(s.output.as_str()),
+                enabled: s.enabled,
+            })
         })
         .collect();
     window.set_sequences(ModelRc::new(VecModel::from(seq_items)));
@@ -765,6 +784,18 @@ fn main() -> Result<(), slint::PlatformError> {
                 enabled: true,
             });
             s.simulator.update_document(s.doc.clone());
+            if let Some(win) = w.upgrade() {
+                win.set_sequence_search_query(SharedString::from(""));
+                sync_all_ui(&win, &s);
+            }
+        });
+    }
+
+    {
+        let w = window.as_weak();
+        let st = state.clone();
+        window.on_sequence_search_changed(move |_query| {
+            let s = st.borrow();
             if let Some(win) = w.upgrade() {
                 sync_all_ui(&win, &s);
             }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, Keyboard, Plus, Wand2, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Keyboard, Plus, Search, Wand2, X } from 'lucide-react';
 import { ALL_ROWS } from '../core/keys';
 import type { KeySequence, LayoutDocument } from '../core/schema';
 import type { ValidationIssue } from '../core/validator';
@@ -269,6 +269,8 @@ export const AdvancedTabsPanel: React.FC<AdvancedTabsPanelProps> = ({
   onUpdateMeta,
 }) => {
   const [activeTab, setActiveTab] = useState<AdvancedTab | null>(null);
+  const [sequenceQuery, setSequenceQuery] = useState('');
+  const [listVersion, setListVersion] = useState(0);
   const [showTraditionalRules, setShowTraditionalRules] = useState(false);
   const [capturingLinkKey, setCapturingLinkKey] = useState(false);
   const [linkKeyInput, setLinkKeyInput] = useState(doc.behaviors.link_key);
@@ -284,6 +286,11 @@ export const AdvancedTabsPanel: React.FC<AdvancedTabsPanelProps> = ({
   useEffect(() => {
     setAutoDetectMsg(null);
   }, [doc.meta.id, doc.behaviors.link_key]);
+
+  useEffect(() => {
+    setSequenceQuery('');
+    setListVersion((v) => v + 1);
+  }, [doc.meta.id]);
 
   useEffect(() => {
     if (!capturingLinkKey) return;
@@ -309,6 +316,7 @@ export const AdvancedTabsPanel: React.FC<AdvancedTabsPanelProps> = ({
   };
 
   const handleAppendBlankSequence = () => {
+    setSequenceQuery('');
     onAddSequence({
       keys: [],
       pattern: '',
@@ -318,6 +326,28 @@ export const AdvancedTabsPanel: React.FC<AdvancedTabsPanelProps> = ({
       enabled: true,
     });
   };
+
+  const handleDeleteSequenceRow = (index: number) => {
+    onDeleteSequence(index);
+    setListVersion((v) => v + 1);
+  };
+
+  const normalizedQuery = sequenceQuery.trim().toLowerCase();
+  const indexedSequences = doc.sequences.map((seq, originalIndex) => ({
+    seq,
+    originalIndex,
+    inputText: seq.is_regex ? seq.pattern : formatSequenceCompact(seq.keys),
+  }));
+  const filteredSequences = normalizedQuery
+    ? indexedSequences.filter(({ seq, inputText }) => {
+        if (inputText.toLowerCase().includes(normalizedQuery)) return true;
+        if (seq.pattern.toLowerCase().includes(normalizedQuery)) return true;
+        if (seq.keys.join('+').toLowerCase().includes(normalizedQuery)) return true;
+        if (seq.output.toLowerCase().includes(normalizedQuery)) return true;
+        if (normalizedQuery === 'regex' && seq.is_regex) return true;
+        return false;
+      })
+    : indexedSequences;
 
   const currentLinkKey = doc.behaviors.link_key;
   const linkKeyDef = MAPPABLE_KEYS.find((k) => k.code === currentLinkKey);
@@ -394,21 +424,59 @@ export const AdvancedTabsPanel: React.FC<AdvancedTabsPanelProps> = ({
 
       {activeTab === 'sequences' && (
         <div className="space-y-2.5 p-3.5">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-neutral-100">
-            Key Sequences
-          </h3>
+          <div className="flex flex-wrap items-center gap-3">
+            <h3 className="shrink-0 text-sm font-semibold text-slate-900 dark:text-neutral-100">
+              Key Sequences
+            </h3>
+
+            <div className="relative min-w-[180px] flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
+              <input
+                type="text"
+                value={sequenceQuery}
+                onChange={(e) => setSequenceQuery(e.target.value)}
+                placeholder="Search sequence, output, or regex..."
+                aria-label="Search key sequences"
+                className="font-bengali h-8 w-full rounded-lg border border-slate-300 bg-white pr-16 pl-8 text-xs text-slate-900 outline-none transition-colors focus:border-sky-600 placeholder:font-sans placeholder:text-slate-400 dark:border-neutral-700 dark:bg-[#0c0c0e] dark:text-neutral-100 dark:focus:border-[#00a6f4] dark:placeholder:text-neutral-500"
+              />
+              {sequenceQuery && (
+                <div className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-1">
+                  <span className="font-mono-tabular text-[11px] text-slate-400 dark:text-neutral-500">
+                    {filteredSequences.length}/{doc.sequences.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSequenceQuery('')}
+                    title="Clear search"
+                    aria-label="Clear sequence search"
+                    className="flex h-5 w-5 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
 
           <div className="max-h-[264px] space-y-2 overflow-y-auto pr-1">
-            {doc.sequences.map((seq, index) => (
-              <SequenceRow
-                key={`${doc.meta.id}-${index}`}
-                seq={seq}
-                docId={doc.meta.id}
-                index={index}
-                onUpdate={onUpdateSequence}
-                onDelete={onDeleteSequence}
-              />
-            ))}
+            {filteredSequences.length > 0 ? (
+              filteredSequences.map(({ seq, originalIndex }) => (
+                <SequenceRow
+                  key={`${doc.meta.id}-${listVersion}-${originalIndex}`}
+                  seq={seq}
+                  docId={doc.meta.id}
+                  index={originalIndex}
+                  onUpdate={onUpdateSequence}
+                  onDelete={handleDeleteSequenceRow}
+                />
+              ))
+            ) : (
+              <p className="py-4 text-center text-xs text-slate-500 dark:text-neutral-400">
+                {doc.sequences.length === 0
+                  ? 'No key sequences yet.'
+                  : 'No matching sequences found.'}
+              </p>
+            )}
           </div>
 
           <button

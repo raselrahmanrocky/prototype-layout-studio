@@ -49,6 +49,7 @@ export component AdvancedPanel inherits Rectangle {
     in-out property <int> active-tab: -1; // -1 = collapsed, 0 = Sequences, 1 = Rules, 2 = Meta
 
     in property <[SequenceItem]> sequences;
+    in-out property <string> sequence-search-query: "";
 
     in-out property <string> link-key-code: "KeyG";
     in-out property <string> link-key-custom: "KeyG";
@@ -77,6 +78,7 @@ export component AdvancedPanel inherits Rectangle {
     callback add-blank-sequence();
     callback update-sequence(int, string, string, bool);
     callback delete-sequence(int);
+    callback sequence-search-changed(string);
     callback custom-link-input-edited(string);
     callback set-custom-link-key(string);
     callback auto-detect-link-key();
@@ -163,11 +165,36 @@ export component AdvancedPanel inherits Rectangle {
         if root.active-tab == 0 : VerticalLayout {
             spacing: 8px;
 
-            Text {
-                text: "Key Sequences";
-                font-size: 13px;
-                font-weight: 600;
-                color: AppTheme.text-primary;
+            HorizontalLayout {
+                spacing: 10px;
+
+                Text {
+                    text: "Key Sequences";
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: AppTheme.text-primary;
+                    vertical-alignment: center;
+                }
+
+                LineEdit {
+                    horizontal-stretch: 1;
+                    height: 32px;
+                    font-size: 12px;
+                    placeholder-text: "Search sequence, output, or regex...";
+                    text <=> root.sequence-search-query;
+                    edited(val) => {
+                        root.sequence-search-changed(val);
+                    }
+                }
+
+                if root.sequence-search-query != "" : Button {
+                    text: "✕";
+                    width: 32px;
+                    clicked => {
+                        root.sequence-search-query = "";
+                        root.sequence-search-changed("");
+                    }
+                }
             }
 
             if root.sequences.length > 0 : ScrollView {
@@ -216,6 +243,15 @@ export component AdvancedPanel inherits Rectangle {
                         }
                     }
                 }
+            }
+
+            if root.sequences.length == 0 && root.sequence-search-query != "" : Text {
+                text: "No matching sequences found.";
+                font-size: 12px;
+                color: AppTheme.text-secondary;
+                horizontal-alignment: center;
+                height: 36px;
+                vertical-alignment: center;
             }
 
             Rectangle {

@@ -41,6 +41,7 @@ export component MainWindow inherits Window {
     in-out property <string> layer-shift-altgr: "";
 
     in property <[SequenceItem]> sequences: [];
+    in-out property <string> sequence-search-query: "";
 
     in-out property <string> link-key-code: "KeyG";
     in-out property <string> link-key-custom: "KeyG";
@@ -88,6 +89,7 @@ export component MainWindow inherits Window {
     callback add-blank-sequence();
     callback update-sequence(int, string, string, bool);
     callback delete-sequence(int);
+    callback sequence-search-changed(string);
     callback custom-link-input-edited(string);
     callback set-custom-link-key(string);
     callback auto-detect-link-key();
@@ -252,6 +254,7 @@ export component MainWindow inherits Window {
 
                 if root.editor-mode : AdvancedPanel {
                     sequences: root.sequences;
+                    sequence-search-query <=> root.sequence-search-query;
                     link-key-code <=> root.link-key-code;
                     link-key-custom <=> root.link-key-custom;
                     capturing-link-key <=> root.capturing-link-key;
@@ -275,6 +278,7 @@ export component MainWindow inherits Window {
                     add-blank-sequence => { root.add-blank-sequence(); }
                     update-sequence(idx, inp, outp, rx) => { root.update-sequence(idx, inp, outp, rx); }
                     delete-sequence(idx) => { root.delete-sequence(idx); }
+                    sequence-search-changed(q) => { root.sequence-search-changed(q); }
                     custom-link-input-edited(val) => { root.custom-link-input-edited(val); }
                     set-custom-link-key(val) => { root.set-custom-link-key(val); }
                     auto-detect-link-key => { root.auto-detect-link-key(); }
@@ -387,6 +391,7 @@ export component MainWindow inherits Window {
 
                 if root.editor-mode : AdvancedPanel {
                     sequences: root.sequences;
+                    sequence-search-query <=> root.sequence-search-query;
                     link-key-code <=> root.link-key-code;
                     link-key-custom <=> root.link-key-custom;
                     capturing-link-key <=> root.capturing-link-key;
@@ -410,6 +415,7 @@ export component MainWindow inherits Window {
                     add-blank-sequence => { root.add-blank-sequence(); }
                     update-sequence(idx, inp, outp, rx) => { root.update-sequence(idx, inp, outp, rx); }
                     delete-sequence(idx) => { root.delete-sequence(idx); }
+                    sequence-search-changed(q) => { root.sequence-search-changed(q); }
                     custom-link-input-edited(val) => { root.custom-link-input-edited(val); }
                     set-custom-link-key(val) => { root.set-custom-link-key(val); }
                     auto-detect-link-key => { root.auto-detect-link-key(); }
