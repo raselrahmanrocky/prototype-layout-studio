@@ -5,6 +5,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FilePlus2, FolderOpen, Save, Sun, Moon, Monitor } from 'lucide-react';
+import { AdvancedTabsPanel } from './components/AdvancedTabsPanel';
 import { EditorSidebar } from './components/EditorSidebar';
 import { KeyboardGrid } from './components/KeyboardGrid';
 import { LivePreview } from './components/LivePreview';
@@ -401,14 +402,6 @@ export default function App() {
     });
   };
 
-  const clearKey = (keyCode: string) => {
-    setDoc((prev) => {
-      const nextMap = { ...prev.keymap };
-      delete nextMap[keyCode];
-      return { ...prev, keymap: nextMap };
-    });
-  };
-
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-neutral-950 dark:text-neutral-100">
       <input
@@ -462,13 +455,13 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1440px] space-y-4 p-4 sm:p-6">
+      <main className="mx-auto max-w-[1440px] space-y-2.5 p-3 sm:p-4">
         {section === 'rust-code' ? (
           <RustSourceExplorer />
         ) : (
           <>
             {/* Workspace Toolbar */}
-            <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900">
+            <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-2.5 dark:border-neutral-800 dark:bg-neutral-900">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
@@ -567,8 +560,8 @@ export default function App() {
             </div>
 
             {/* Responsive Studio Body */}
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-              <div className="min-w-0 flex-1 space-y-4">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+              <div className="min-w-0 flex-1 space-y-2.5">
                 <KeyboardGrid
                   doc={doc}
                   activeLayer={activeLayer}
@@ -580,14 +573,56 @@ export default function App() {
                 />
 
                 {!editorMode && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs dark:border-neutral-800 dark:bg-neutral-900">
-                    <span className="font-bengali font-medium text-slate-800 dark:text-neutral-100">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-900">
+                    <span className="font-bengali text-sm font-medium text-slate-800 dark:text-neutral-100">
                       {viewerInspector}
                     </span>
                     <span className="text-slate-500 dark:text-neutral-400">
                       {doc.meta.name || 'Untitled'} · v{doc.meta.version || '1.0.0'}
                     </span>
                   </div>
+                )}
+
+                {editorMode && (
+                  <AdvancedTabsPanel
+                    doc={doc}
+                    issues={issues}
+                    onAddSequence={(seq) =>
+                      setDoc((prev) => ({ ...prev, sequences: [...prev.sequences, seq] }))
+                    }
+                    onUpdateSequence={(idx, patch) =>
+                      setDoc((prev) => ({
+                        ...prev,
+                        sequences: prev.sequences.map((s, i) =>
+                          i === idx ? { ...s, ...patch } : s
+                        ),
+                      }))
+                    }
+                    onDeleteSequence={(idx) =>
+                      setDoc((prev) => ({
+                        ...prev,
+                        sequences: prev.sequences.filter((_, i) => i !== idx),
+                      }))
+                    }
+                    onUpdateBehaviors={(patch) =>
+                      setDoc((prev) => ({
+                        ...prev,
+                        behaviors: { ...prev.behaviors, ...patch },
+                      }))
+                    }
+                    onUpdateTriggers={(patch) =>
+                      setDoc((prev) => ({
+                        ...prev,
+                        trigger_keys: { ...prev.trigger_keys, ...patch },
+                      }))
+                    }
+                    onUpdateMeta={(patch) =>
+                      setDoc((prev) => ({
+                        ...prev,
+                        meta: { ...prev.meta, ...patch },
+                      }))
+                    }
+                  />
                 )}
 
                 <LivePreview
@@ -618,54 +653,8 @@ export default function App() {
                   activeLayer={activeLayer}
                   focusedLayer={focusedLayer}
                   autoFocusRequest={autoFocusRequest}
-                  issues={issues}
                   onSetFocusedLayer={setFocusedLayer}
                   onUpdateKeyLayer={updateKeyLayer}
-                  onClearKey={clearKey}
-                  onDeselectKey={() => setSelectedKey(null)}
-                  onAddSequence={(seq) =>
-                    setDoc((prev) => ({ ...prev, sequences: [...prev.sequences, seq] }))
-                  }
-                  onToggleSequence={(idx) =>
-                    setDoc((prev) => ({
-                      ...prev,
-                      sequences: prev.sequences.map((s, i) =>
-                        i === idx ? { ...s, enabled: !s.enabled } : s
-                      ),
-                    }))
-                  }
-                  onToggleSequenceRegex={(idx) =>
-                    setDoc((prev) => ({
-                      ...prev,
-                      sequences: prev.sequences.map((s, i) =>
-                        i === idx ? { ...s, is_regex: !s.is_regex } : s
-                      ),
-                    }))
-                  }
-                  onDeleteSequence={(idx) =>
-                    setDoc((prev) => ({
-                      ...prev,
-                      sequences: prev.sequences.filter((_, i) => i !== idx),
-                    }))
-                  }
-                  onUpdateBehaviors={(patch) =>
-                    setDoc((prev) => ({
-                      ...prev,
-                      behaviors: { ...prev.behaviors, ...patch },
-                    }))
-                  }
-                  onUpdateTriggers={(patch) =>
-                    setDoc((prev) => ({
-                      ...prev,
-                      trigger_keys: { ...prev.trigger_keys, ...patch },
-                    }))
-                  }
-                  onUpdateMeta={(patch) =>
-                    setDoc((prev) => ({
-                      ...prev,
-                      meta: { ...prev.meta, ...patch },
-                    }))
-                  }
                 />
               )}
             </div>

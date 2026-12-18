@@ -256,9 +256,8 @@ export class SimulatorEngine {
 
   private resolveMapping(keyCode: string, shift: boolean, altgr: boolean): { value: string; layer: KeyLayer } {
     const mapping = this.doc.keymap[keyCode];
-    if (!mapping) return { value: '', layer: 'normal' };
 
-    if (this.linkArmed) {
+    if (this.linkArmed && mapping) {
       if (shift) {
         const val = mapping.shift_altgr || mapping.link_shift || '';
         if (val) return { value: val, layer: 'shift_altgr' };
@@ -278,7 +277,24 @@ export class SimulatorEngine {
       layer = 'shift';
     }
 
-    return { value: mapping[layer] ?? '', layer };
+    const mappedVal = mapping?.[layer] ?? '';
+    if (mappedVal) {
+      return { value: mappedVal, layer };
+    }
+
+    if (!altgr) {
+      const stroke = formatStrokeToken(keyCode, shift, false);
+      const t = this.doc.trigger_keys;
+      if (t.e_kaar === stroke) return { value: '\u09C7', layer };
+      if (t.i_kaar === stroke) return { value: '\u09BF', layer };
+      if (t.oi_kaar === stroke) return { value: '\u09C8', layer };
+      if (t.aa_kaar === stroke) return { value: '\u09BE', layer };
+      if (t.au_kaar === stroke) return { value: '\u09CC', layer };
+      if (t.reph === stroke) return { value: '\u09B0\u09CD', layer };
+      if (t.hasanta === stroke) return { value: '\u09CD', layer };
+    }
+
+    return { value: '', layer };
   }
 
   private emitMappedStr(str: string) {

@@ -218,31 +218,31 @@ impl SimulatorEngine {
     }
 
     fn resolve_mapping(&self, key_code: &str, shift: bool, altgr: bool) -> (String, KeyLayer) {
-        let Some(mapping) = self.doc.keymap.get(key_code) else {
-            return (String::new(), KeyLayer::Normal);
-        };
+        let mapping = self.doc.keymap.get(key_code);
 
         if self.link_armed {
-            if shift {
-                let val = if !mapping.shift_altgr.is_empty() {
-                    &mapping.shift_altgr
+            if let Some(mapping) = mapping {
+                if shift {
+                    let val = if !mapping.shift_altgr.is_empty() {
+                        &mapping.shift_altgr
+                    } else {
+                        &mapping.link_shift
+                    };
+                    if !val.is_empty() {
+                        return (val.to_string(), KeyLayer::ShiftAltGr);
+                    }
+                    return (mapping.shift.clone(), KeyLayer::Shift);
+                }
+                let val = if !mapping.altgr.is_empty() {
+                    &mapping.altgr
                 } else {
-                    &mapping.link_shift
+                    &mapping.link_normal
                 };
                 if !val.is_empty() {
-                    return (val.to_string(), KeyLayer::ShiftAltGr);
+                    return (val.to_string(), KeyLayer::AltGr);
                 }
-                return (mapping.shift.clone(), KeyLayer::Shift);
+                return (mapping.normal.clone(), KeyLayer::Normal);
             }
-            let val = if !mapping.altgr.is_empty() {
-                &mapping.altgr
-            } else {
-                &mapping.link_normal
-            };
-            if !val.is_empty() {
-                return (val.to_string(), KeyLayer::AltGr);
-            }
-            return (mapping.normal.clone(), KeyLayer::Normal);
         }
 
         let layer = if altgr && shift {
@@ -255,7 +255,39 @@ impl SimulatorEngine {
             KeyLayer::Normal
         };
 
-        (mapping.get(layer).to_string(), layer)
+        if let Some(mapping) = mapping {
+            let mapped = mapping.get(layer);
+            if !mapped.is_empty() {
+                return (mapped.to_string(), layer);
+            }
+        }
+
+        if !altgr {
+            let stroke = format_stroke_token(key_code, shift, false);
+            let t = &self.doc.trigger_keys;
+            let trig_val = if t.e_kaar == stroke {
+                "\u{09C7}"
+            } else if t.i_kaar == stroke {
+                "\u{09BF}"
+            } else if t.oi_kaar == stroke {
+                "\u{09C8}"
+            } else if t.aa_kaar == stroke {
+                "\u{09BE}"
+            } else if t.au_kaar == stroke {
+                "\u{09CC}"
+            } else if t.reph == stroke {
+                "\u{09B0}\u{09CD}"
+            } else if t.hasanta == stroke {
+                "\u{09CD}"
+            } else {
+                ""
+            };
+            if !trig_val.is_empty() {
+                return (trig_val.to_string(), layer);
+            }
+        }
+
+        (String::new(), layer)
     }
 
     fn emit_mapped_str(&mut self, s: &str) {

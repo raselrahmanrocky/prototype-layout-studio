@@ -2,7 +2,8 @@ import { Button, ComboBox, ScrollView } from "std-widgets.slint";
 import { AppTheme } from "theme.slint";
 import { KeycapData } from "keycap.slint";
 import { KeyboardGrid } from "keyboard_grid.slint";
-import { EditorSidebar, SequenceItem } from "editor_sidebar.slint";
+import { AdvancedPanel, SequenceItem } from "advanced_panel.slint";
+import { EditorSidebar } from "editor_sidebar.slint";
 import { LivePreview } from "live_preview.slint";
 
 export { AppTheme, KeycapData, SequenceItem }
@@ -40,14 +41,10 @@ export component MainWindow inherits Window {
     in-out property <string> layer-shift-altgr: "";
 
     in property <[SequenceItem]> sequences: [];
-    in-out property <bool> hide-single-keys: false;
-    in-out property <string> sequence-filter: "";
-    in-out property <string> new-seq-keys: "";
-    in-out property <string> new-seq-output: "";
-    in-out property <string> new-seq-comment: "";
-    in-out property <bool> new-seq-regex: false;
 
     in-out property <string> link-key-code: "KeyG";
+    in-out property <string> link-key-custom: "KeyG";
+    in-out property <bool> capturing-link-key: false;
     in-out property <bool> rule-pre-base-vowel: true;
     in-out property <bool> rule-compound-vowels: true;
     in-out property <bool> rule-vowel-composition: true;
@@ -88,10 +85,13 @@ export component MainWindow inherits Window {
     callback clear-selected-key();
     callback deselect-key();
     callback insert-helper-char(string);
-    callback add-sequence();
-    callback toggle-sequence-regex(int);
+    callback add-blank-sequence();
+    callback update-sequence(int, string, string, bool);
     callback delete-sequence(int);
+    callback custom-link-input-edited(string);
+    callback set-custom-link-key(string);
     callback update-behaviors();
+    callback update-triggers();
     callback update-metadata();
     callback preview-key-pressed(string, bool, bool);
     callback preview-edited(string);
@@ -112,6 +112,17 @@ export component MainWindow inherits Window {
 
     global-focus := FocusScope {
         key-pressed(event) => {
+            if (root.capturing-link-key) {
+                if (event.text == Key.Escape) {
+                    root.capturing-link-key = false;
+                    return accept;
+                }
+                if (event.text != "") {
+                    root.set-custom-link-key(event.text);
+                    root.capturing-link-key = false;
+                    return accept;
+                }
+            }
             if (event.modifiers.control && (event.text == "s" || event.text == "S")) {
                 root.save-layout();
                 return accept;
@@ -197,7 +208,7 @@ export component MainWindow inherits Window {
             }
         }
 
-        // Responsive Workspace Body
+        // Responsive Workspace Body (>= 1040px): Left Stack (Keyboard -> Tabs -> Preview) + Right Sidebar
         if root.is-wide : HorizontalLayout {
             spacing: 12px;
             vertical-stretch: 1;
@@ -238,6 +249,44 @@ export component MainWindow inherits Window {
                     }
                 }
 
+                if root.editor-mode : AdvancedPanel {
+                    sequences: root.sequences;
+                    link-key-code <=> root.link-key-code;
+                    link-key-custom <=> root.link-key-custom;
+                    capturing-link-key <=> root.capturing-link-key;
+                    rule-pre-base-vowel <=> root.rule-pre-base-vowel;
+                    rule-compound-vowels <=> root.rule-compound-vowels;
+                    rule-vowel-composition <=> root.rule-vowel-composition;
+                    rule-reph <=> root.rule-reph;
+                    rule-chandrabindu <=> root.rule-chandrabindu;
+                    trig-e-kaar <=> root.trig-e-kaar;
+                    trig-i-kaar <=> root.trig-i-kaar;
+                    trig-oi-kaar <=> root.trig-oi-kaar;
+                    trig-aa-kaar <=> root.trig-aa-kaar;
+                    trig-au-kaar <=> root.trig-au-kaar;
+                    trig-reph <=> root.trig-reph;
+                    trig-hasanta <=> root.trig-hasanta;
+                    meta-name <=> root.meta-name;
+                    meta-version <=> root.meta-version;
+                    meta-developer <=> root.meta-developer;
+                    meta-comment <=> root.meta-comment;
+                    validation-summary: root.validation-summary;
+                    add-blank-sequence => { root.add-blank-sequence(); }
+                    update-sequence(idx, inp, outp, rx) => { root.update-sequence(idx, inp, outp, rx); }
+                    delete-sequence(idx) => { root.delete-sequence(idx); }
+                    custom-link-input-edited(val) => { root.custom-link-input-edited(val); }
+                    set-custom-link-key(val) => { root.set-custom-link-key(val); }
+                    toggle-link-key-capture => {
+                        root.capturing-link-key = !root.capturing-link-key;
+                        if (root.capturing-link-key) {
+                            global-focus.focus();
+                        }
+                    }
+                    update-behaviors => { root.update-behaviors(); }
+                    update-triggers => { root.update-triggers(); }
+                    update-metadata => { root.update-metadata(); }
+                }
+
                 LivePreview {
                     vertical-stretch: 1;
                     preview-text <=> root.preview-text;
@@ -260,40 +309,8 @@ export component MainWindow inherits Window {
                 layer-shift <=> root.layer-shift;
                 layer-altgr <=> root.layer-altgr;
                 layer-shift-altgr <=> root.layer-shift-altgr;
-                sequences: root.sequences;
-                hide-single-keys <=> root.hide-single-keys;
-                sequence-filter <=> root.sequence-filter;
-                new-seq-keys <=> root.new-seq-keys;
-                new-seq-output <=> root.new-seq-output;
-                new-seq-comment <=> root.new-seq-comment;
-                new-seq-regex <=> root.new-seq-regex;
-                link-key-code <=> root.link-key-code;
-                rule-pre-base-vowel <=> root.rule-pre-base-vowel;
-                rule-compound-vowels <=> root.rule-compound-vowels;
-                rule-vowel-composition <=> root.rule-vowel-composition;
-                rule-reph <=> root.rule-reph;
-                rule-chandrabindu <=> root.rule-chandrabindu;
-                trig-e-kaar <=> root.trig-e-kaar;
-                trig-i-kaar <=> root.trig-i-kaar;
-                trig-oi-kaar <=> root.trig-oi-kaar;
-                trig-aa-kaar <=> root.trig-aa-kaar;
-                trig-au-kaar <=> root.trig-au-kaar;
-                trig-reph <=> root.trig-reph;
-                trig-hasanta <=> root.trig-hasanta;
-                meta-name <=> root.meta-name;
-                meta-version <=> root.meta-version;
-                meta-developer <=> root.meta-developer;
-                meta-comment <=> root.meta-comment;
-                validation-summary: root.validation-summary;
                 update-key-layer(idx, val) => { root.update-key-layer(idx, val); }
-                clear-selected-key => { root.clear-selected-key(); }
-                deselect-key => { root.deselect-key(); }
                 insert-helper-char(ch) => { root.insert-helper-char(ch); }
-                add-sequence => { root.add-sequence(); }
-                toggle-sequence-regex(idx) => { root.toggle-sequence-regex(idx); }
-                delete-sequence(idx) => { root.delete-sequence(idx); }
-                update-behaviors => { root.update-behaviors(); }
-                update-metadata => { root.update-metadata(); }
             }
         }
 
@@ -316,6 +333,19 @@ export component MainWindow inherits Window {
                     cycle-layer => { root.cycle-layer(); }
                 }
 
+                if root.editor-mode : sidebar-narrow := EditorSidebar {
+                    min-height: 360px;
+                    selected-key-code: root.selected-key-code;
+                    selected-key-label: root.selected-key-label;
+                    focused-layer-index <=> root.focused-layer-index;
+                    layer-normal <=> root.layer-normal;
+                    layer-shift <=> root.layer-shift;
+                    layer-altgr <=> root.layer-altgr;
+                    layer-shift-altgr <=> root.layer-shift-altgr;
+                    update-key-layer(idx, val) => { root.update-key-layer(idx, val); }
+                    insert-helper-char(ch) => { root.insert-helper-char(ch); }
+                }
+
                 if !root.editor-mode : Rectangle {
                     background: AppTheme.bg-card;
                     border-radius: 8px;
@@ -336,34 +366,11 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                LivePreview {
-                    preview-text <=> root.preview-text;
-                    last-codepoint: root.last-codepoint;
-                    link-armed: root.link-armed;
-                    active-rules-label: root.active-rules-label;
-                    preview-key-pressed(k, s, a) => { root.preview-key-pressed(k, s, a); }
-                    preview-edited(txt) => { root.preview-edited(txt); }
-                    clear-preview => { root.clear-preview(); }
-                    copy-preview => { root.copy-preview(); }
-                }
-
-                if root.editor-mode : sidebar-narrow := EditorSidebar {
-                    min-height: 420px;
-                    selected-key-code: root.selected-key-code;
-                    selected-key-label: root.selected-key-label;
-                    focused-layer-index <=> root.focused-layer-index;
-                    layer-normal <=> root.layer-normal;
-                    layer-shift <=> root.layer-shift;
-                    layer-altgr <=> root.layer-altgr;
-                    layer-shift-altgr <=> root.layer-shift-altgr;
+                if root.editor-mode : AdvancedPanel {
                     sequences: root.sequences;
-                    hide-single-keys <=> root.hide-single-keys;
-                    sequence-filter <=> root.sequence-filter;
-                    new-seq-keys <=> root.new-seq-keys;
-                    new-seq-output <=> root.new-seq-output;
-                    new-seq-comment <=> root.new-seq-comment;
-                    new-seq-regex <=> root.new-seq-regex;
                     link-key-code <=> root.link-key-code;
+                    link-key-custom <=> root.link-key-custom;
+                    capturing-link-key <=> root.capturing-link-key;
                     rule-pre-base-vowel <=> root.rule-pre-base-vowel;
                     rule-compound-vowels <=> root.rule-compound-vowels;
                     rule-vowel-composition <=> root.rule-vowel-composition;
@@ -381,15 +388,31 @@ export component MainWindow inherits Window {
                     meta-developer <=> root.meta-developer;
                     meta-comment <=> root.meta-comment;
                     validation-summary: root.validation-summary;
-                    update-key-layer(idx, val) => { root.update-key-layer(idx, val); }
-                    clear-selected-key => { root.clear-selected-key(); }
-                    deselect-key => { root.deselect-key(); }
-                    insert-helper-char(ch) => { root.insert-helper-char(ch); }
-                    add-sequence => { root.add-sequence(); }
-                    toggle-sequence-regex(idx) => { root.toggle-sequence-regex(idx); }
+                    add-blank-sequence => { root.add-blank-sequence(); }
+                    update-sequence(idx, inp, outp, rx) => { root.update-sequence(idx, inp, outp, rx); }
                     delete-sequence(idx) => { root.delete-sequence(idx); }
+                    custom-link-input-edited(val) => { root.custom-link-input-edited(val); }
+                    set-custom-link-key(val) => { root.set-custom-link-key(val); }
+                    toggle-link-key-capture => {
+                        root.capturing-link-key = !root.capturing-link-key;
+                        if (root.capturing-link-key) {
+                            global-focus.focus();
+                        }
+                    }
                     update-behaviors => { root.update-behaviors(); }
+                    update-triggers => { root.update-triggers(); }
                     update-metadata => { root.update-metadata(); }
+                }
+
+                LivePreview {
+                    preview-text <=> root.preview-text;
+                    last-codepoint: root.last-codepoint;
+                    link-armed: root.link-armed;
+                    active-rules-label: root.active-rules-label;
+                    preview-key-pressed(k, s, a) => { root.preview-key-pressed(k, s, a); }
+                    preview-edited(txt) => { root.preview-edited(txt); }
+                    clear-preview => { root.clear-preview(); }
+                    copy-preview => { root.copy-preview(); }
                 }
             }
         }

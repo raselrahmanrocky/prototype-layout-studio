@@ -47,11 +47,13 @@ export function validateDocument(doc: LayoutDocument): ValidationIssue[] {
         }
       }
     } else if (seq.keys.length === 0) {
-      issues.push({
-        severity: 'warning',
-        field: `sequences[${idx}].keys`,
-        message: `Sequence #${idx + 1} has no trigger keys defined.`,
-      });
+      if (seq.output.trim() || seq.comment.trim()) {
+        issues.push({
+          severity: 'warning',
+          field: `sequences[${idx}].keys`,
+          message: `Sequence #${idx + 1} has no trigger keys defined.`,
+        });
+      }
     } else {
       const keySig = seq.keys.join('+');
       const prev = seenSequences.get(keySig);

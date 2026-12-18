@@ -187,7 +187,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
         onChange={(e) =>
           onDirectTextChange(e.target.value, e.target.selectionStart ?? e.target.value.length)
         }
-        className={`font-bengali block min-h-[84px] w-full resize-y rounded-lg border px-3 py-2.5 text-base text-slate-900 placeholder:text-xs placeholder:text-slate-500 outline-none transition-colors dark:text-neutral-100 dark:placeholder:text-neutral-400 ${
+        className={`font-bengali block min-h-[84px] w-full resize-y rounded-lg border px-3 py-2 text-lg leading-relaxed text-slate-900 placeholder:font-sans placeholder:text-xs placeholder:text-slate-500 outline-none transition-colors dark:text-neutral-100 dark:placeholder:text-neutral-400 ${
           isFocused
             ? 'border-sky-600 bg-white ring-2 ring-sky-600/20 dark:border-sky-400 dark:bg-neutral-950 dark:ring-sky-400/20'
             : 'border-slate-300 bg-slate-50 dark:border-neutral-700 dark:bg-neutral-950'

@@ -69,6 +69,143 @@ fn format_keycap_glyph(s: &str) -> String {
     s.to_string()
 }
 
+fn normalize_sequence_token(raw: &str) -> String {
+    let token = raw.trim();
+    if token.is_empty() {
+        return String::new();
+    }
+    if token.starts_with("Key")
+        || token.starts_with("Digit")
+        || token.starts_with("Shift+")
+        || token.starts_with("AltGr+")
+    {
+        return token.to_string();
+    }
+    if token.len() == 1 {
+        let ch = token.chars().next().unwrap();
+        if ch.is_ascii_lowercase() {
+            return format!("Key{}", ch.to_ascii_uppercase());
+        }
+        if ch.is_ascii_uppercase() {
+            return format!("Shift+Key{}", ch);
+        }
+        if ch.is_ascii_digit() {
+            return format!("Digit{}", ch);
+        }
+        if let Some(code) = key_code_from_char(token) {
+            let needs_shift = matches!(
+                ch,
+                '~' | '!' | '@' | '#' | '$' | '%' | '^' | '&' | '*' | '(' | ')' | '_' | '+'
+                    | '{' | '}' | '|' | ':' | '"' | '<' | '>' | '?'
+            );
+            return if needs_shift {
+                format!("Shift+{code}")
+            } else {
+                code.to_string()
+            };
+        }
+    }
+    token.to_string()
+}
+
+fn parse_sequence_input(raw: &str) -> Vec<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Vec::new();
+    }
+    if trimmed.contains('+') && trimmed != "+" {
+        return trimmed
+            .split('+')
+            .map(normalize_sequence_token)
+            .filter(|k| !k.is_empty())
+            .collect();
+    }
+    if trimmed.starts_with("Key")
+        || trimmed.starts_with("Digit")
+        || trimmed.starts_with("Shift+")
+        || trimmed.starts_with("AltGr+")
+    {
+        return vec![trimmed.to_string()];
+    }
+    trimmed
+        .chars()
+        .map(|c| normalize_sequence_token(&c.to_string()))
+        .filter(|k| !k.is_empty())
+        .collect()
+}
+
+fn format_sequence_compact(keys: &[String]) -> String {
+    if keys.is_empty() {
+        return String::new();
+    }
+    let parts: Vec<String> = keys
+        .iter()
+        .map(|k| match k.as_str() {
+            "Shift+Digit1" => "!".to_string(),
+            "Shift+Digit2" => "@".to_string(),
+            "Shift+Digit3" => "#".to_string(),
+            "Shift+Digit4" => "$".to_string(),
+            "Shift+Digit5" => "%".to_string(),
+            "Shift+Digit6" => "^".to_string(),
+            "Shift+Digit7" => "&".to_string(),
+            "Shift+Digit8" => "*".to_string(),
+            "Shift+Digit9" => "(".to_string(),
+            "Shift+Digit0" => ")".to_string(),
+            "Backquote" => "`".to_string(),
+            "Shift+Backquote" => "~".to_string(),
+            "Minus" => "-".to_string(),
+            "Shift+Minus" => "_".to_string(),
+            "Equal" => "=".to_string(),
+            "Shift+Equal" => "+".to_string(),
+            "BracketLeft" => "[".to_string(),
+            "Shift+BracketLeft" => "{".to_string(),
+            "BracketRight" => "]".to_string(),
+            "Shift+BracketRight" => "}".to_string(),
+            "Backslash" => "\\".to_string(),
+            "Shift+Backslash" => "|".to_string(),
+            "Semicolon" => ";".to_string(),
+            "Shift+Semicolon" => ":".to_string(),
+            "Quote" => "'".to_string(),
+            "Shift+Quote" => "\"".to_string(),
+            "Comma" => ",".to_string(),
+            "Shift+Comma" => "<".to_string(),
+            "Period" => ".".to_string(),
+            "Shift+Period" => ">".to_string(),
+            "Slash" => "/".to_string(),
+            "Shift+Slash" => "?".to_string(),
+            other => {
+                if let Some(ch) = other.strip_prefix("Key") {
+                    ch.to_lowercase()
+                } else if let Some(ch) = other.strip_prefix("Shift+Key") {
+                    ch.to_uppercase()
+                } else if let Some(d) = other.strip_prefix("Digit") {
+                    d.to_string()
+                } else {
+                    other.to_string()
+                }
+            }
+        })
+        .collect();
+    if parts.iter().all(|p| p.chars().count() == 1) {
+        parts.join("")
+    } else {
+        parts.join(" + ")
+    }
+}
+
+fn normalize_custom_link_key(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("none") || trimmed.eq_ignore_ascii_case("off") {
+        return String::new();
+    }
+    if trimmed.len() == 1 {
+        if let Some(code) = key_code_from_char(trimmed) {
+            return code.to_string();
+        }
+    }
+    trimmed.to_string()
+}
+
 fn build_row_model(state: &AppState, row_idx: usize) -> ModelRc<KeycapData> {
     let rows = all_rows();
     let row = rows[row_idx];
@@ -156,21 +293,34 @@ fn sync_all_ui(window: &MainWindow, state: &AppState) {
         window.set_selected_key_label(SharedString::default());
     }
 
-    // Behaviors & triggers
-    window.set_link_key_code(SharedString::from(state.doc.behaviors.link_key.as_str()));
+    // Behaviors & link key
+    let link_ui_val = if state.doc.behaviors.link_key.is_empty() {
+        "None"
+    } else {
+        state.doc.behaviors.link_key.as_str()
+    };
+    window.set_link_key_code(SharedString::from(link_ui_val));
+    window.set_link_key_custom(SharedString::from(state.doc.behaviors.link_key.as_str()));
     window.set_rule_pre_base_vowel(state.doc.behaviors.pre_base_vowel_reordering);
     window.set_rule_compound_vowels(state.doc.behaviors.compound_vowels);
     window.set_rule_vowel_composition(state.doc.behaviors.vowel_composition);
     window.set_rule_reph(state.doc.behaviors.reph_rule);
     window.set_rule_chandrabindu(state.doc.behaviors.chandrabindu_fix);
 
-    window.set_trig_e_kaar(SharedString::from(state.doc.trigger_keys.e_kaar.as_str()));
-    window.set_trig_i_kaar(SharedString::from(state.doc.trigger_keys.i_kaar.as_str()));
-    window.set_trig_oi_kaar(SharedString::from(state.doc.trigger_keys.oi_kaar.as_str()));
-    window.set_trig_aa_kaar(SharedString::from(state.doc.trigger_keys.aa_kaar.as_str()));
-    window.set_trig_au_kaar(SharedString::from(state.doc.trigger_keys.au_kaar.as_str()));
-    window.set_trig_reph(SharedString::from(state.doc.trigger_keys.reph.as_str()));
-    window.set_trig_hasanta(SharedString::from(state.doc.trigger_keys.hasanta.as_str()));
+    let fmt_trig = |code: &str| -> SharedString {
+        if code.is_empty() {
+            SharedString::default()
+        } else {
+            SharedString::from(format_sequence_compact(&[code.to_string()]))
+        }
+    };
+    window.set_trig_e_kaar(fmt_trig(&state.doc.trigger_keys.e_kaar));
+    window.set_trig_i_kaar(fmt_trig(&state.doc.trigger_keys.i_kaar));
+    window.set_trig_oi_kaar(fmt_trig(&state.doc.trigger_keys.oi_kaar));
+    window.set_trig_aa_kaar(fmt_trig(&state.doc.trigger_keys.aa_kaar));
+    window.set_trig_au_kaar(fmt_trig(&state.doc.trigger_keys.au_kaar));
+    window.set_trig_reph(fmt_trig(&state.doc.trigger_keys.reph));
+    window.set_trig_hasanta(fmt_trig(&state.doc.trigger_keys.hasanta));
 
     // Metadata & validation
     window.set_meta_name(SharedString::from(state.doc.meta.name.as_str()));
@@ -201,30 +351,21 @@ fn sync_all_ui(window: &MainWindow, state: &AppState) {
     window.set_active_rules_label(SharedString::from(rules.join(" · ")));
 
     // Sequences model
-    let hide_single = window.get_hide_single_keys();
-    let filter = window.get_sequence_filter().to_lowercase();
     let seq_items: Vec<SequenceItem> = state
         .doc
         .sequences
         .iter()
         .enumerate()
-        .filter(|(_, s)| !(hide_single && !s.is_regex && s.keys.len() <= 1))
-        .filter(|(_, s)| {
-            filter.is_empty()
-                || s.output.to_lowercase().contains(&filter)
-                || s.comment.to_lowercase().contains(&filter)
-                || s.pattern.to_lowercase().contains(&filter)
-                || s.keys.join("+").to_lowercase().contains(&filter)
-        })
         .map(|(idx, s)| SequenceItem {
             index: idx as i32,
-            keys_display: SharedString::from(s.keys.join(" + ")),
-            pattern: SharedString::from(s.pattern.as_str()),
+            input_text: SharedString::from(if s.is_regex {
+                s.pattern.clone()
+            } else {
+                format_sequence_compact(&s.keys)
+            }),
             is_regex: s.is_regex,
             output: SharedString::from(s.output.as_str()),
-            comment: SharedString::from(s.comment.as_str()),
             enabled: s.enabled,
-            is_single_key: !s.is_regex && s.keys.len() <= 1,
         })
         .collect();
     window.set_sequences(ModelRc::new(VecModel::from(seq_items)));
@@ -570,53 +711,52 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
 
-    // Sequences
+    // Sequences (Inline editable rows + Add sequence)
     {
         let w = window.as_weak();
         let st = state.clone();
-        window.on_add_sequence(move || {
-            let Some(win) = w.upgrade() else { return };
-            let raw_keys = win.get_new_seq_keys().to_string();
-            let output = win.get_new_seq_output().to_string();
-            let comment = win.get_new_seq_comment().to_string();
-            let is_regex = win.get_new_seq_regex();
-
-            if output.is_empty() || raw_keys.trim().is_empty() {
-                return;
-            }
-
-            let seq = if is_regex {
-                KeySequence {
-                    keys: Vec::new(),
-                    pattern: raw_keys,
-                    is_regex: true,
-                    output,
-                    comment,
-                    enabled: true,
-                }
-            } else {
-                let keys = raw_keys
-                    .split('+')
-                    .map(|k| k.trim().to_string())
-                    .filter(|k| !k.is_empty())
-                    .collect();
-                KeySequence {
-                    keys,
-                    pattern: String::new(),
-                    is_regex: false,
-                    output,
-                    comment,
-                    enabled: true,
-                }
-            };
-
+        window.on_add_blank_sequence(move || {
             let mut s = st.borrow_mut();
-            s.doc.sequences.push(seq);
+            s.doc.sequences.push(KeySequence {
+                keys: Vec::new(),
+                pattern: String::new(),
+                is_regex: false,
+                output: String::new(),
+                comment: String::new(),
+                enabled: true,
+            });
             s.simulator.update_document(s.doc.clone());
-            win.set_new_seq_keys(SharedString::default());
-            win.set_new_seq_output(SharedString::default());
-            win.set_new_seq_comment(SharedString::default());
-            sync_all_ui(&win, &s);
+            if let Some(win) = w.upgrade() {
+                sync_all_ui(&win, &s);
+            }
+        });
+    }
+
+    {
+        let w = window.as_weak();
+        let st = state.clone();
+        window.on_update_sequence(move |idx, input_text, output_text, is_regex| {
+            let mut s = st.borrow_mut();
+            let i = idx as usize;
+            let mut regex_toggled = false;
+            if let Some(seq) = s.doc.sequences.get_mut(i) {
+                regex_toggled = seq.is_regex != is_regex;
+                seq.is_regex = is_regex;
+                seq.output = output_text.to_string();
+                if is_regex {
+                    seq.pattern = input_text.to_string();
+                    seq.keys.clear();
+                } else {
+                    seq.keys = parse_sequence_input(input_text.as_str());
+                    seq.pattern.clear();
+                }
+                s.simulator.update_document(s.doc.clone());
+            }
+            if let Some(win) = w.upgrade() {
+                if regex_toggled {
+                    sync_all_ui(&win, &s);
+                }
+            }
         });
     }
 
@@ -636,28 +776,71 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
 
-    // Behaviors & metadata updates
+    // Custom Link Key & Behavior Updates
+    {
+        let w = window.as_weak();
+        let st = state.clone();
+        window.on_custom_link_input_edited(move |raw_val| {
+            let normalized = normalize_custom_link_key(raw_val.as_str());
+            let mut s = st.borrow_mut();
+            s.doc.behaviors.link_key = normalized.clone();
+            s.simulator.update_document(s.doc.clone());
+            if let Some(win) = w.upgrade() {
+                let link_ui_val = if normalized.is_empty() { "None" } else { normalized.as_str() };
+                win.set_link_key_code(SharedString::from(link_ui_val));
+                win.set_row0(build_row_model(&s, 0));
+                win.set_row1(build_row_model(&s, 1));
+                win.set_row2(build_row_model(&s, 2));
+                win.set_row3(build_row_model(&s, 3));
+                win.set_row4(build_row_model(&s, 4));
+            }
+        });
+    }
+
+    {
+        let w = window.as_weak();
+        let st = state.clone();
+        window.on_set_custom_link_key(move |raw_val| {
+            let normalized = normalize_custom_link_key(raw_val.as_str());
+            let mut s = st.borrow_mut();
+            s.doc.behaviors.link_key = normalized;
+            s.simulator.update_document(s.doc.clone());
+            if let Some(win) = w.upgrade() {
+                sync_all_ui(&win, &s);
+            }
+        });
+    }
+
     {
         let w = window.as_weak();
         let st = state.clone();
         window.on_update_behaviors(move || {
             let Some(win) = w.upgrade() else { return };
             let mut s = st.borrow_mut();
-            s.doc.behaviors.link_key = win.get_link_key_code().to_string();
             s.doc.behaviors.pre_base_vowel_reordering = win.get_rule_pre_base_vowel();
             s.doc.behaviors.compound_vowels = win.get_rule_compound_vowels();
             s.doc.behaviors.vowel_composition = win.get_rule_vowel_composition();
             s.doc.behaviors.reph_rule = win.get_rule_reph();
             s.doc.behaviors.chandrabindu_fix = win.get_rule_chandrabindu();
-            s.doc.trigger_keys.e_kaar = win.get_trig_e_kaar().to_string();
-            s.doc.trigger_keys.i_kaar = win.get_trig_i_kaar().to_string();
-            s.doc.trigger_keys.oi_kaar = win.get_trig_oi_kaar().to_string();
-            s.doc.trigger_keys.aa_kaar = win.get_trig_aa_kaar().to_string();
-            s.doc.trigger_keys.au_kaar = win.get_trig_au_kaar().to_string();
-            s.doc.trigger_keys.reph = win.get_trig_reph().to_string();
-            s.doc.trigger_keys.hasanta = win.get_trig_hasanta().to_string();
             s.simulator.update_document(s.doc.clone());
             sync_all_ui(&win, &s);
+        });
+    }
+
+    {
+        let w = window.as_weak();
+        let st = state.clone();
+        window.on_update_triggers(move || {
+            let Some(win) = w.upgrade() else { return };
+            let mut s = st.borrow_mut();
+            s.doc.trigger_keys.e_kaar = normalize_sequence_token(win.get_trig_e_kaar().as_str());
+            s.doc.trigger_keys.i_kaar = normalize_sequence_token(win.get_trig_i_kaar().as_str());
+            s.doc.trigger_keys.oi_kaar = normalize_sequence_token(win.get_trig_oi_kaar().as_str());
+            s.doc.trigger_keys.aa_kaar = normalize_sequence_token(win.get_trig_aa_kaar().as_str());
+            s.doc.trigger_keys.au_kaar = normalize_sequence_token(win.get_trig_au_kaar().as_str());
+            s.doc.trigger_keys.reph = normalize_sequence_token(win.get_trig_reph().as_str());
+            s.doc.trigger_keys.hasanta = normalize_sequence_token(win.get_trig_hasanta().as_str());
+            s.simulator.update_document(s.doc.clone());
         });
     }
 
