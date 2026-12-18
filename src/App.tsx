@@ -218,7 +218,7 @@ export default function App() {
         const isLinkDown = Boolean(doc.behaviors.link_key) && e.code === doc.behaviors.link_key;
         let nextLayer: KeyLayer = activeLayer;
         if (isLinkDown) {
-          nextLayer = e.shiftKey ? 'link_shift' : 'link_normal';
+          nextLayer = e.shiftKey ? 'shift_altgr' : 'altgr';
         } else if (altgr && e.shiftKey) {
           nextLayer = 'shift_altgr';
         } else if (altgr) {
@@ -308,7 +308,7 @@ export default function App() {
             ? 'normal'
             : prev === 'shift_altgr'
               ? 'shift'
-              : prev === 'shift' || prev === 'link_shift'
+              : prev === 'shift'
                 ? 'shift_altgr'
                 : 'altgr';
         setFocusedLayer(next);
@@ -325,11 +325,7 @@ export default function App() {
               ? 'normal'
               : prev === 'altgr'
                 ? 'shift_altgr'
-                : prev === 'shift_altgr'
-                  ? 'altgr'
-                  : prev === 'link_normal'
-                    ? 'link_shift'
-                    : 'link_normal';
+                : 'altgr';
         setFocusedLayer(next);
         return next;
       });
@@ -340,7 +336,7 @@ export default function App() {
       return;
     }
     if (previewFocused) {
-      const shift = activeLayer === 'shift' || activeLayer === 'shift_altgr' || activeLayer === 'link_shift';
+      const shift = activeLayer === 'shift' || activeLayer === 'shift_altgr';
       const altgr = activeLayer === 'altgr' || activeLayer === 'shift_altgr';
       const el = previewTextareaRef.current;
       const selStart = el?.selectionStart ?? previewText.length;
@@ -362,11 +358,17 @@ export default function App() {
   const updateKeyLayer = (keyCode: string, layer: KeyLayer, value: string) => {
     setDoc((prev) => {
       const existing = prev.keymap[keyCode] ?? emptyKeyMapping();
+      const updated = { ...existing, [layer]: value };
+      if (layer === 'altgr') {
+        updated.link_normal = value;
+      } else if (layer === 'shift_altgr') {
+        updated.link_shift = value;
+      }
       return {
         ...prev,
         keymap: {
           ...prev.keymap,
-          [keyCode]: { ...existing, [layer]: value },
+          [keyCode]: updated,
         },
       };
     });

@@ -185,7 +185,7 @@ export class SimulatorEngine {
 
     if (isLinkKey && !this.linkArmed && !altgr && !shift) {
       this.linkArmed = true;
-      return this.buildResult('', 'link_normal');
+      return this.buildResult('', 'altgr');
     }
 
     const { value: resolved, layer: activeLayer } = this.resolveMapping(keyCode, shift, altgr);
@@ -194,7 +194,7 @@ export class SimulatorEngine {
     if (this.linkArmed) {
       this.linkArmed = false;
 
-      if (isLinkKey) {
+      if (isLinkKey && !shift) {
         const linkChar = this.doc.keymap[keyCode]?.normal ?? '';
         const beforeLen = Array.from(this.buffer).length;
         this.emitMappedStr(linkChar);
@@ -209,13 +209,13 @@ export class SimulatorEngine {
       }
 
       const targetMapping = this.doc.keymap[keyCode];
-      const hasExplicitLink = targetMapping
+      const unifiedLinkVal = targetMapping
         ? shift
-          ? Boolean(targetMapping.link_shift || targetMapping.link_normal)
-          : Boolean(targetMapping.link_normal)
-        : false;
+          ? targetMapping.shift_altgr || targetMapping.link_shift || ''
+          : targetMapping.altgr || targetMapping.link_normal || ''
+        : '';
 
-      if (!hasExplicitLink) {
+      if (!unifiedLinkVal) {
         const linkNormal = this.doc.keymap[this.doc.behaviors.link_key]?.normal ?? '';
         const fallbackLayer: KeyLayer = shift ? 'shift' : 'normal';
         const targetCh = targetMapping ? targetMapping[fallbackLayer] : '';
@@ -258,12 +258,19 @@ export class SimulatorEngine {
     const mapping = this.doc.keymap[keyCode];
     if (!mapping) return { value: '', layer: 'normal' };
 
-    let layer: KeyLayer = 'normal';
     if (this.linkArmed) {
-      if (shift && mapping.link_shift) layer = 'link_shift';
-      else if (mapping.link_normal) layer = 'link_normal';
-      else if (shift) layer = 'shift';
-    } else if (altgr && shift) {
+      if (shift) {
+        const val = mapping.shift_altgr || mapping.link_shift || '';
+        if (val) return { value: val, layer: 'shift_altgr' };
+        return { value: mapping.shift ?? '', layer: 'shift' };
+      }
+      const val = mapping.altgr || mapping.link_normal || '';
+      if (val) return { value: val, layer: 'altgr' };
+      return { value: mapping.normal ?? '', layer: 'normal' };
+    }
+
+    let layer: KeyLayer = 'normal';
+    if (altgr && shift) {
       layer = 'shift_altgr';
     } else if (altgr) {
       layer = 'altgr';

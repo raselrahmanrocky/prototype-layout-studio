@@ -122,7 +122,7 @@ impl SimulatorEngine {
         // arm the dead-key link state unless Shift+LinkKey has a direct mapping (e.g. '।' on Shift+G).
         if is_link_key && !self.link_armed && !altgr && !shift {
             self.link_armed = true;
-            return self.build_result("", KeyLayer::LinkNormal);
+            return self.build_result("", KeyLayer::AltGr);
         }
 
         let (resolved, active_layer) = self.resolve_mapping(key_code, shift, altgr);
@@ -133,7 +133,7 @@ impl SimulatorEngine {
             self.link_armed = false;
 
             // Pressing link key twice emits the link key's normal character (e.g. Hasanta)
-            if is_link_key {
+            if is_link_key && !shift {
                 let link_char = self
                     .doc
                     .keymap
@@ -152,17 +152,17 @@ impl SimulatorEngine {
                 return self.build_result(&link_char, KeyLayer::Normal);
             }
 
-            // If target key has an explicit link mapping, emit it directly.
-            // Otherwise fall back to emitting the link key's normal character (e.g., Hasanta '্') + target key's normal/shift mapping.
+            // Use unified AltGr/Link+Normal or Shift+AltGr/Link+Shift mapping if present;
+            // otherwise fall back to emitting the link key's normal char (e.g. '্') + normal/shift mapping.
             let has_explicit_link = self
                 .doc
                 .keymap
                 .get(key_code)
                 .map(|m| {
                     if shift {
-                        !m.link_shift.is_empty() || !m.link_normal.is_empty()
+                        !m.shift_altgr.is_empty() || !m.link_shift.is_empty()
                     } else {
-                        !m.link_normal.is_empty()
+                        !m.altgr.is_empty() || !m.link_normal.is_empty()
                     }
                 })
                 .unwrap_or(false);
@@ -222,17 +222,30 @@ impl SimulatorEngine {
             return (String::new(), KeyLayer::Normal);
         };
 
-        let layer = if self.link_armed {
-            if shift && !mapping.link_shift.is_empty() {
-                KeyLayer::LinkShift
-            } else if !mapping.link_normal.is_empty() {
-                KeyLayer::LinkNormal
-            } else if shift {
-                KeyLayer::Shift
-            } else {
-                KeyLayer::Normal
+        if self.link_armed {
+            if shift {
+                let val = if !mapping.shift_altgr.is_empty() {
+                    &mapping.shift_altgr
+                } else {
+                    &mapping.link_shift
+                };
+                if !val.is_empty() {
+                    return (val.to_string(), KeyLayer::ShiftAltGr);
+                }
+                return (mapping.shift.clone(), KeyLayer::Shift);
             }
-        } else if altgr && shift {
+            let val = if !mapping.altgr.is_empty() {
+                &mapping.altgr
+            } else {
+                &mapping.link_normal
+            };
+            if !val.is_empty() {
+                return (val.to_string(), KeyLayer::AltGr);
+            }
+            return (mapping.normal.clone(), KeyLayer::Normal);
+        }
+
+        let layer = if altgr && shift {
             KeyLayer::ShiftAltGr
         } else if altgr {
             KeyLayer::AltGr

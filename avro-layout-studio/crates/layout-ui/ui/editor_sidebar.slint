@@ -23,8 +23,6 @@ export component EditorSidebar inherits Rectangle {
     in-out property <string> layer-shift: "";
     in-out property <string> layer-altgr: "";
     in-out property <string> layer-shift-altgr: "";
-    in-out property <string> layer-link-normal: "";
-    in-out property <string> layer-link-shift: "";
 
     in property <[SequenceItem]> sequences;
     in-out property <bool> hide-single-keys: false;
@@ -128,7 +126,7 @@ export component EditorSidebar inherits Rectangle {
                     if root.selected-key-code == "" : FluentGroupBox {
                         title: "Key Inspector";
                         Text {
-                            text: "Click any physical keycap on the keyboard grid to map its 6 layers, or press Esc to deselect.";
+                            text: "Click any physical keycap on the keyboard grid to map its 4 layers, or press Esc to deselect.";
                             font-size: 12px;
                             color: AppTheme.text-secondary;
                             wrap: word-wrap;
@@ -158,7 +156,7 @@ export component EditorSidebar inherits Rectangle {
                                 // Layer 0: Normal
                                 HorizontalLayout {
                                     spacing: 6px;
-                                    Text { text: "Normal:"; width: 84px; font-size: 12px; color: AppTheme.text-secondary; vertical-alignment: center; }
+                                    Text { text: "Normal:"; width: 108px; font-size: 12px; color: AppTheme.text-secondary; vertical-alignment: center; }
                                     LineEdit {
                                         horizontal-stretch: 1;
                                         text <=> root.layer-normal;
@@ -168,51 +166,41 @@ export component EditorSidebar inherits Rectangle {
                                 // Layer 1: Shift
                                 HorizontalLayout {
                                     spacing: 6px;
-                                    Text { text: "Shift:"; width: 84px; font-size: 12px; color: AppTheme.text-secondary; vertical-alignment: center; }
+                                    Text { text: "Shift:"; width: 108px; font-size: 12px; color: AppTheme.text-secondary; vertical-alignment: center; }
                                     LineEdit {
                                         horizontal-stretch: 1;
                                         text <=> root.layer-shift;
                                         edited(v) => { root.focused-layer-index = 1; root.update-key-layer(1, v); }
                                     }
                                 }
-                                // Layer 2: AltGr
+                                // Layer 2: Unified AltGr / Link+Normal
                                 HorizontalLayout {
                                     spacing: 6px;
-                                    Text { text: "AltGr:"; width: 84px; font-size: 12px; color: AppTheme.text-secondary; vertical-alignment: center; }
+                                    VerticalLayout {
+                                        width: 108px;
+                                        alignment: center;
+                                        Text { text: "AltGr / Link:"; font-size: 12px; color: AppTheme.text-secondary; }
+                                        Text { text: "AltGr or Link+Normal"; font-size: 10px; color: AppTheme.text-secondary; opacity: 0.75; }
+                                    }
                                     LineEdit {
                                         horizontal-stretch: 1;
                                         text <=> root.layer-altgr;
                                         edited(v) => { root.focused-layer-index = 2; root.update-key-layer(2, v); }
                                     }
                                 }
-                                // Layer 3: Shift+AltGr
+                                // Layer 3: Unified Shift+AltGr / Link+Shift
                                 HorizontalLayout {
                                     spacing: 6px;
-                                    Text { text: "Shift+AltGr:"; width: 84px; font-size: 12px; color: AppTheme.text-secondary; vertical-alignment: center; }
+                                    VerticalLayout {
+                                        width: 108px;
+                                        alignment: center;
+                                        Text { text: "Shift+AltGr / L:"; font-size: 12px; color: AppTheme.text-secondary; }
+                                        Text { text: "Shift+AltGr or Link+S"; font-size: 10px; color: AppTheme.text-secondary; opacity: 0.75; }
+                                    }
                                     LineEdit {
                                         horizontal-stretch: 1;
                                         text <=> root.layer-shift-altgr;
                                         edited(v) => { root.focused-layer-index = 3; root.update-key-layer(3, v); }
-                                    }
-                                }
-                                // Layer 4: Link+Normal
-                                HorizontalLayout {
-                                    spacing: 6px;
-                                    Text { text: "Link+Normal:"; width: 84px; font-size: 12px; color: AppTheme.text-secondary; vertical-alignment: center; }
-                                    LineEdit {
-                                        horizontal-stretch: 1;
-                                        text <=> root.layer-link-normal;
-                                        edited(v) => { root.focused-layer-index = 4; root.update-key-layer(4, v); }
-                                    }
-                                }
-                                // Layer 5: Link+Shift
-                                HorizontalLayout {
-                                    spacing: 6px;
-                                    Text { text: "Link+Shift:"; width: 84px; font-size: 12px; color: AppTheme.text-secondary; vertical-alignment: center; }
-                                    LineEdit {
-                                        horizontal-stretch: 1;
-                                        text <=> root.layer-link-shift;
-                                        edited(v) => { root.focused-layer-index = 5; root.update-key-layer(5, v); }
                                     }
                                 }
                             }
@@ -473,7 +461,7 @@ export component EditorSidebar inherits Rectangle {
                         Text { text: "Ctrl + S : Save JSON layout"; font-size: 11px; color: AppTheme.text-secondary; }
                         Text { text: "Ctrl + O : Open JSON layout"; font-size: 11px; color: AppTheme.text-secondary; }
                         Text { text: "Alt + G  : Toggle AltGr layer"; font-size: 11px; color: AppTheme.text-secondary; }
-                        Text { text: "Tab      : Cycle key layers"; font-size: 11px; color: AppTheme.text-secondary; }
+                        Text { text: "Tab      : Cycle 4 key layers"; font-size: 11px; color: AppTheme.text-secondary; }
                         Text { text: "Esc      : Deselect selected key"; font-size: 11px; color: AppTheme.text-secondary; }
                     }
                 }

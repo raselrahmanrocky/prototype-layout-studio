@@ -41,7 +41,19 @@ function normalizeDoc(raw: unknown): LayoutDocument {
       reph: d.trigger_keys?.reph ?? '',
       hasanta: d.trigger_keys?.hasanta ?? '',
     },
-    keymap: d.keymap ?? {},
+    keymap: Object.fromEntries(
+      Object.entries(d.keymap ?? {}).map(([code, m]) => [
+        code,
+        {
+          normal: m?.normal ?? '',
+          shift: m?.shift ?? '',
+          altgr: m?.altgr || m?.link_normal || '',
+          shift_altgr: m?.shift_altgr || m?.link_shift || '',
+          link_normal: m?.altgr || m?.link_normal || '',
+          link_shift: m?.shift_altgr || m?.link_shift || '',
+        },
+      ])
+    ),
     sequences: d.sequences ?? [],
   };
 }

@@ -172,6 +172,7 @@ pub fn from_openbangla_json(json: &str) -> Result<LayoutDocument, serde_json::Er
         }
     }
 
+    doc.normalize_unified_layers();
     Ok(doc)
 }
 

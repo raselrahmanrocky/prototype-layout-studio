@@ -37,8 +37,6 @@ export component MainWindow inherits Window {
     in-out property <string> layer-shift: "";
     in-out property <string> layer-altgr: "";
     in-out property <string> layer-shift-altgr: "";
-    in-out property <string> layer-link-normal: "";
-    in-out property <string> layer-link-shift: "";
 
     in property <[SequenceItem]> sequences: [];
     in-out property <bool> hide-single-keys: false;
@@ -119,7 +117,7 @@ export component MainWindow inherits Window {
                 return accept;
             }
             if (event.text == Key.Tab) {
-                root.set-layer(mod(root.active-layer + 1, 6));
+                root.set-layer(mod(root.active-layer + 1, 4));
                 return accept;
             }
             root.global-key-pressed(event.text, event.modifiers.shift, event.modifiers.alt, event.modifiers.control);
@@ -242,8 +240,6 @@ export component MainWindow inherits Window {
                 layer-shift <=> root.layer-shift;
                 layer-altgr <=> root.layer-altgr;
                 layer-shift-altgr <=> root.layer-shift-altgr;
-                layer-link-normal <=> root.layer-link-normal;
-                layer-link-shift <=> root.layer-link-shift;
                 sequences: root.sequences;
                 hide-single-keys <=> root.hide-single-keys;
                 sequence-filter <=> root.sequence-filter;
@@ -338,8 +334,6 @@ export component MainWindow inherits Window {
                     layer-shift <=> root.layer-shift;
                     layer-altgr <=> root.layer-altgr;
                     layer-shift-altgr <=> root.layer-shift-altgr;
-                    layer-link-normal <=> root.layer-link-normal;
-                    layer-link-shift <=> root.layer-link-shift;
                     sequences: root.sequences;
                     hide-single-keys <=> root.hide-single-keys;
                     sequence-filter <=> root.sequence-filter;

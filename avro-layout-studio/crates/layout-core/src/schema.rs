@@ -13,23 +13,19 @@ pub enum KeyLayer {
 }
 
 impl KeyLayer {
-    pub const ALL: [KeyLayer; 6] = [
+    pub const ALL: [KeyLayer; 4] = [
         KeyLayer::Normal,
         KeyLayer::Shift,
         KeyLayer::AltGr,
         KeyLayer::ShiftAltGr,
-        KeyLayer::LinkNormal,
-        KeyLayer::LinkShift,
     ];
 
     pub fn label(self) -> &'static str {
         match self {
             KeyLayer::Normal => "Normal",
             KeyLayer::Shift => "Shift",
-            KeyLayer::AltGr => "AltGr",
-            KeyLayer::ShiftAltGr => "Shift+AltGr",
-            KeyLayer::LinkNormal => "Link+Normal",
-            KeyLayer::LinkShift => "Link+Shift",
+            KeyLayer::AltGr | KeyLayer::LinkNormal => "AltGr / Link",
+            KeyLayer::ShiftAltGr | KeyLayer::LinkShift => "Shift+AltGr / Link",
         }
     }
 
@@ -37,10 +33,8 @@ impl KeyLayer {
         match self {
             KeyLayer::Normal => KeyLayer::Shift,
             KeyLayer::Shift => KeyLayer::AltGr,
-            KeyLayer::AltGr => KeyLayer::ShiftAltGr,
-            KeyLayer::ShiftAltGr => KeyLayer::LinkNormal,
-            KeyLayer::LinkNormal => KeyLayer::LinkShift,
-            KeyLayer::LinkShift => KeyLayer::Normal,
+            KeyLayer::AltGr | KeyLayer::LinkNormal => KeyLayer::ShiftAltGr,
+            KeyLayer::ShiftAltGr | KeyLayer::LinkShift => KeyLayer::Normal,
         }
     }
 }
@@ -207,8 +201,23 @@ impl LayoutDocument {
         }
     }
 
+    pub fn normalize_unified_layers(&mut self) {
+        for mapping in self.keymap.values_mut() {
+            if mapping.altgr.is_empty() && !mapping.link_normal.is_empty() {
+                mapping.altgr = mapping.link_normal.clone();
+            }
+            if mapping.shift_altgr.is_empty() && !mapping.link_shift.is_empty() {
+                mapping.shift_altgr = mapping.link_shift.clone();
+            }
+            mapping.link_normal = mapping.altgr.clone();
+            mapping.link_shift = mapping.shift_altgr.clone();
+        }
+    }
+
     pub fn from_json_str(json: &str) -> Result<Self, serde_json::Error> {
-        serde_json::from_str(json)
+        let mut doc: Self = serde_json::from_str(json)?;
+        doc.normalize_unified_layers();
+        Ok(doc)
     }
 
     pub fn to_json_pretty(&self) -> Result<String, serde_json::Error> {

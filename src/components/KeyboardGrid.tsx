@@ -27,24 +27,14 @@ const LAYER_MODE_META: Record<
       'border-[#818cf8] bg-[#eef2ff] text-[#3730a3] dark:border-indigo-700/70 dark:bg-indigo-950/60 dark:text-indigo-300',
   },
   altgr: {
-    label: 'AltGr Mode',
+    label: 'AltGr / Link Mode',
     badgeClass:
       'border-[#22d3ee] bg-[#ecfeff] text-[#0e7490] dark:border-cyan-700/70 dark:bg-cyan-950/60 dark:text-cyan-300',
   },
   shift_altgr: {
-    label: 'Shift + AltGr Mode',
+    label: 'Shift + AltGr / Link Mode',
     badgeClass:
       'border-[#a78bfa] bg-[#f5f3ff] text-[#5b21b6] dark:border-violet-700/70 dark:bg-violet-950/60 dark:text-violet-300',
-  },
-  link_normal: {
-    label: 'Link + Normal Mode',
-    badgeClass:
-      'border-[#fbbf24] bg-[#fffbeb] text-[#b45309] dark:border-amber-700/70 dark:bg-amber-950/60 dark:text-amber-300',
-  },
-  link_shift: {
-    label: 'Link + Shift Mode',
-    badgeClass:
-      'border-[#fb923c] bg-[#fff7ed] text-[#c2410c] dark:border-orange-700/70 dark:bg-orange-950/60 dark:text-orange-300',
   },
 };
 
@@ -57,8 +47,7 @@ export const KeyboardGrid: React.FC<KeyboardGridProps> = ({
   onKeyClick,
 }) => {
   const isAltGrActive = activeLayer === 'altgr' || activeLayer === 'shift_altgr';
-  const isShiftActive =
-    activeLayer === 'shift' || activeLayer === 'shift_altgr' || activeLayer === 'link_shift';
+  const isShiftActive = activeLayer === 'shift' || activeLayer === 'shift_altgr';
   const modeMeta = LAYER_MODE_META[activeLayer];
 
   return (

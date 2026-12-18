@@ -155,7 +155,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
           <>
             {!selectedKey || !selectedKeyDef ? (
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-400">
-                Click any mappable keycap on the keyboard grid to inspect and edit its 6 layers. Press{' '}
+                Click any mappable keycap on the keyboard grid to inspect and edit its 4 layers. Press{' '}
                 <span className="font-mono-tabular font-semibold text-slate-900 dark:text-neutral-100">
                   Esc
                 </span>{' '}
@@ -190,15 +190,22 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
                   </div>
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {KEY_LAYERS.map((layer) => {
-                    const val = currentMapping ? currentMapping[layer.id] : '';
+                    const val = currentMapping ? currentMapping[layer.id] ?? '' : '';
                     const isFocused = focusedLayer === layer.id;
                     return (
                       <div key={layer.id} className="flex items-center gap-2">
-                        <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-neutral-400">
-                          {layer.label}
-                        </label>
+                        <div className="w-28 shrink-0">
+                          <label className="block text-xs font-medium text-slate-700 dark:text-neutral-300">
+                            {layer.label}
+                          </label>
+                          {layer.hint && (
+                            <span className="block text-[10px] leading-tight text-slate-400 dark:text-neutral-500">
+                              {layer.hint}
+                            </span>
+                          )}
+                        </div>
                         <input
                           type="text"
                           value={val}
@@ -515,7 +522,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
               <p className="font-mono-tabular">Ctrl + S — Save layout (.json)</p>
               <p className="font-mono-tabular">Ctrl + O — Open layout (.json)</p>
               <p className="font-mono-tabular">Alt + G — Toggle AltGr layer</p>
-              <p className="font-mono-tabular">Tab — Cycle 6 key layers</p>
+              <p className="font-mono-tabular">Tab — Cycle 4 key layers</p>
               <p className="font-mono-tabular">Esc — Deselect selected key</p>
             </div>
           </div>

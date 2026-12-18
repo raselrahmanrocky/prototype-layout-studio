@@ -1,18 +1,25 @@
-export type KeyLayer =
-  | 'normal'
-  | 'shift'
-  | 'altgr'
-  | 'shift_altgr'
-  | 'link_normal'
-  | 'link_shift';
+export type KeyLayer = 'normal' | 'shift' | 'altgr' | 'shift_altgr';
 
-export const KEY_LAYERS: { id: KeyLayer; label: string; shortLabel: string }[] = [
+export const KEY_LAYERS: {
+  id: KeyLayer;
+  label: string;
+  shortLabel: string;
+  hint?: string;
+}[] = [
   { id: 'normal', label: 'Normal', shortLabel: 'Norm' },
   { id: 'shift', label: 'Shift', shortLabel: 'Shift' },
-  { id: 'altgr', label: 'AltGr', shortLabel: 'AltGr' },
-  { id: 'shift_altgr', label: 'Shift+AltGr', shortLabel: 'S+AltGr' },
-  { id: 'link_normal', label: 'Link+Normal', shortLabel: 'L+Norm' },
-  { id: 'link_shift', label: 'Link+Shift', shortLabel: 'L+Shift' },
+  {
+    id: 'altgr',
+    label: 'AltGr / Link',
+    shortLabel: 'AltGr/L',
+    hint: 'AltGr or Link+Normal',
+  },
+  {
+    id: 'shift_altgr',
+    label: 'Shift+AltGr / Link',
+    shortLabel: 'S+AltGr/L',
+    hint: 'Shift+AltGr or Link+Shift',
+  },
 ];
 
 export interface KeyMapping {
@@ -20,8 +27,8 @@ export interface KeyMapping {
   shift: string;
   altgr: string;
   shift_altgr: string;
-  link_normal: string;
-  link_shift: string;
+  link_normal?: string;
+  link_shift?: string;
 }
 
 export function emptyKeyMapping(): KeyMapping {

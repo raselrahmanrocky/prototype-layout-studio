@@ -40,15 +40,13 @@ export const Keycap: React.FC<KeycapProps> = ({
   preventFocusSteal = false,
   onSelect,
 }) => {
-  const primaryRaw = mapping ? mapping[activeLayer] : '';
+  const primaryRaw = mapping ? mapping[activeLayer] ?? '' : '';
   const topRightRaw =
     activeLayer === 'altgr' || activeLayer === 'shift_altgr'
       ? mapping?.shift_altgr ?? ''
-      : activeLayer === 'link_normal' || activeLayer === 'link_shift'
-        ? mapping?.link_shift ?? ''
-        : activeLayer === 'shift'
-          ? mapping?.normal ?? ''
-          : mapping?.shift ?? '';
+      : activeLayer === 'shift'
+        ? mapping?.normal ?? ''
+        : mapping?.shift ?? '';
 
   const primary = formatKeycapGlyph(primaryRaw);
   const topRight = formatKeycapGlyph(topRightRaw);

@@ -39,8 +39,6 @@ fn layer_from_index(idx: i32) -> KeyLayer {
         1 => KeyLayer::Shift,
         2 => KeyLayer::AltGr,
         3 => KeyLayer::ShiftAltGr,
-        4 => KeyLayer::LinkNormal,
-        5 => KeyLayer::LinkShift,
         _ => KeyLayer::Normal,
     }
 }
@@ -49,10 +47,8 @@ fn index_from_layer(layer: KeyLayer) -> i32 {
     match layer {
         KeyLayer::Normal => 0,
         KeyLayer::Shift => 1,
-        KeyLayer::AltGr => 2,
-        KeyLayer::ShiftAltGr => 3,
-        KeyLayer::LinkNormal => 4,
-        KeyLayer::LinkShift => 5,
+        KeyLayer::AltGr | KeyLayer::LinkNormal => 2,
+        KeyLayer::ShiftAltGr | KeyLayer::LinkShift => 3,
     }
 }
 
@@ -77,10 +73,7 @@ fn build_row_model(state: &AppState, row_idx: usize) -> ModelRc<KeycapData> {
     let rows = all_rows();
     let row = rows[row_idx];
     let is_altgr = matches!(state.active_layer, KeyLayer::AltGr | KeyLayer::ShiftAltGr);
-    let is_shift = matches!(
-        state.active_layer,
-        KeyLayer::Shift | KeyLayer::ShiftAltGr | KeyLayer::LinkShift
-    );
+    let is_shift = matches!(state.active_layer, KeyLayer::Shift | KeyLayer::ShiftAltGr);
 
     let items: Vec<KeycapData> = row
         .iter()
@@ -96,7 +89,6 @@ fn build_row_model(state: &AppState, row_idx: usize) -> ModelRc<KeycapData> {
                 .map(|m| {
                     let raw = match state.active_layer {
                         KeyLayer::AltGr | KeyLayer::ShiftAltGr => &m.shift_altgr,
-                        KeyLayer::LinkNormal | KeyLayer::LinkShift => &m.link_shift,
                         _ => &m.shift,
                     };
                     format_keycap_glyph(raw)
@@ -145,8 +137,6 @@ fn sync_all_ui(window: &MainWindow, state: &AppState) {
         window.set_layer_shift(SharedString::from(mapping.shift));
         window.set_layer_altgr(SharedString::from(mapping.altgr));
         window.set_layer_shift_altgr(SharedString::from(mapping.shift_altgr));
-        window.set_layer_link_normal(SharedString::from(mapping.link_normal));
-        window.set_layer_link_shift(SharedString::from(mapping.link_shift));
     } else {
         window.set_selected_key_code(SharedString::default());
         window.set_selected_key_label(SharedString::default());
@@ -402,10 +392,8 @@ fn main() -> Result<(), slint::PlatformError> {
                 s.active_layer = match s.active_layer {
                     KeyLayer::Normal => KeyLayer::Shift,
                     KeyLayer::Shift => KeyLayer::Normal,
-                    KeyLayer::AltGr => KeyLayer::ShiftAltGr,
-                    KeyLayer::ShiftAltGr => KeyLayer::AltGr,
-                    KeyLayer::LinkNormal => KeyLayer::LinkShift,
-                    KeyLayer::LinkShift => KeyLayer::LinkNormal,
+                    KeyLayer::AltGr | KeyLayer::LinkNormal => KeyLayer::ShiftAltGr,
+                    KeyLayer::ShiftAltGr | KeyLayer::LinkShift => KeyLayer::AltGr,
                 };
             } else if find_key(code.as_str()).map(|k| !k.is_modifier).unwrap_or(false) {
                 s.selected_key = Some(code.to_string());
@@ -482,7 +470,13 @@ fn main() -> Result<(), slint::PlatformError> {
             let mut s = st.borrow_mut();
             if let Some(code) = s.selected_key.clone() {
                 let entry = s.doc.keymap.entry(code).or_insert_with(KeyMapping::default);
-                entry.set(layer_from_index(layer_idx), val.to_string());
+                let layer = layer_from_index(layer_idx);
+                entry.set(layer, val.to_string());
+                if layer == KeyLayer::AltGr {
+                    entry.link_normal = val.to_string();
+                } else if layer == KeyLayer::ShiftAltGr {
+                    entry.link_shift = val.to_string();
+                }
                 s.simulator.update_document(s.doc.clone());
             }
             if let Some(win) = w.upgrade() {
