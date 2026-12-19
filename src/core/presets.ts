@@ -1,14 +1,11 @@
 import { fromBornoJson, isBornoJson } from './bornoJson';
 import { fromOpenBanglaJson, type OpenBanglaJson } from './openbangla';
 import { emptyPhoneticConfig, type LayoutDocument, type LayoutEngineKind } from './schema';
-import avroEasyJson from '../../avro-layout-studio/assets/presets/avro_easy.json';
-import avroPhoneticCustomJson from '../../avro-layout-studio/assets/presets/avro_phonetic_custom.json';
-import avroPhoneticDemoJson from '../../avro-layout-studio/assets/presets/avro_phonetic_demo.json';
-import bornoJson from '../../avro-layout-studio/assets/presets/borno.json';
-import jatiyaJson from '../../avro-layout-studio/assets/presets/jatiya.json';
-import munirOptimaJson from '../../avro-layout-studio/assets/presets/munir_optima.json';
-import probhatJson from '../../avro-layout-studio/assets/presets/probhat.json';
-import unibijoyJson from '../../avro-layout-studio/assets/presets/unibijoy.json';
+
+const presetModules = import.meta.glob<unknown>(
+  '../../avro-layout-studio/assets/presets/*.json',
+  { eager: true, import: 'default' }
+);
 
 export interface PresetDescriptor {
   id: string;
@@ -17,7 +14,11 @@ export interface PresetDescriptor {
   doc: LayoutDocument;
 }
 
-function normalizeDoc(raw: unknown): LayoutDocument {
+function normalizeDoc(
+  raw: unknown,
+  fallbackId = 'custom-layout',
+  fallbackName = ''
+): LayoutDocument {
   const d = raw as Partial<LayoutDocument>;
   const schemaVersion = d.schema_version ?? 1;
   const engine: LayoutEngineKind =
@@ -36,6 +37,7 @@ function normalizeDoc(raw: unknown): LayoutDocument {
           blocked_keys: Array.isArray(rawPhonetic.blocked_keys) ? [...rawPhonetic.blocked_keys] : [],
           dictionary_id: rawPhonetic.dictionary_id ?? '',
           reverse_map_id: rawPhonetic.reverse_map_id ?? '',
+          ...(typeof rawPhonetic.compat === 'string' ? { compat: rawPhonetic.compat } : {}),
           rules: Array.isArray(rawPhonetic.rules)
             ? rawPhonetic.rules.map((r) => ({
                 pattern: r?.pattern ?? '',
@@ -46,12 +48,15 @@ function normalizeDoc(raw: unknown): LayoutDocument {
             : [],
         };
 
+  const metaId = (d.meta?.id ?? '').trim();
+  const metaName = (d.meta?.name ?? '').trim();
+
   return {
     schema_version: schemaVersion,
     engine,
     meta: {
-      id: d.meta?.id ?? 'custom-layout',
-      name: d.meta?.name ?? '',
+      id: metaId || fallbackId,
+      name: metaName || fallbackName,
       version: d.meta?.version ?? '1.0.0',
       developer: d.meta?.developer ?? '',
       comment: d.meta?.comment ?? '',
@@ -171,26 +176,50 @@ function fromKonthoJson(raw: DecryptedKonthoJson): LayoutDocument {
   };
 }
 
-export const BUNDLED_PRESETS: PresetDescriptor[] = [
-  { id: 'avro-easy', name: 'Avro Easy', engine: 'fixed', doc: normalizeDoc(avroEasyJson) },
-  {
-    id: 'avro-phonetic-custom',
-    name: 'Avro Phonetic (Custom)',
-    engine: 'phonetic',
-    doc: normalizeDoc(avroPhoneticCustomJson),
-  },
-  {
-    id: 'avro-phonetic-demo',
-    name: 'Avro Phonetic Demo',
-    engine: 'phonetic',
-    doc: normalizeDoc(avroPhoneticDemoJson),
-  },
-  { id: 'borno', name: 'Borno', engine: 'fixed', doc: normalizeDoc(bornoJson) },
-  { id: 'munir-optima', name: 'Munir Optima', engine: 'fixed', doc: normalizeDoc(munirOptimaJson) },
-  { id: 'jatiya', name: 'National (Jatiya)', engine: 'fixed', doc: normalizeDoc(jatiyaJson) },
-  { id: 'probhat', name: 'Probhat', engine: 'fixed', doc: normalizeDoc(probhatJson) },
-  { id: 'unibijoy', name: 'UniBijoy', engine: 'fixed', doc: normalizeDoc(unibijoyJson) },
-];
+function layoutDocumentFromValue(
+  raw: unknown,
+  fallbackId = 'custom-layout',
+  fallbackName = ''
+): LayoutDocument {
+  if (raw && typeof raw === 'object') {
+    const parsed = raw as Record<string, unknown>;
+    if ('info' in parsed && 'layout' in parsed) {
+      return fromOpenBanglaJson(parsed as unknown as OpenBanglaJson);
+    }
+    if (isKonthoJson(parsed)) {
+      return fromKonthoJson(parsed);
+    }
+    if (isBornoJson(parsed)) {
+      return fromBornoJson(parsed);
+    }
+  }
+  return normalizeDoc(raw, fallbackId, fallbackName);
+}
+
+function buildPresetDescriptors(): PresetDescriptor[] {
+  return Object.entries(presetModules)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([path, raw]) => {
+      const fileStem =
+        path
+          .split('/')
+          .pop()
+          ?.replace(/\.json$/i, '') ?? 'preset';
+      const fallbackId =
+        fileStem
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '') || 'preset';
+      const doc = layoutDocumentFromValue(raw, fallbackId, fileStem);
+      const id = doc.meta.id.trim() || fallbackId;
+      const name = doc.meta.name.trim() || fileStem;
+      doc.meta.id = id;
+      doc.meta.name = name;
+      return { id, name, engine: doc.engine, doc };
+    });
+}
+
+export const BUNDLED_PRESETS: PresetDescriptor[] = buildPresetDescriptors();
 
 export function clonePreset(id: string): LayoutDocument {
   const found =
@@ -201,16 +230,7 @@ export function clonePreset(id: string): LayoutDocument {
 }
 
 export function parseLayoutJson(jsonText: string): LayoutDocument {
-  const parsed = JSON.parse(jsonText) as Record<string, unknown>;
-  if (parsed && typeof parsed === 'object' && 'info' in parsed && 'layout' in parsed) {
-    return fromOpenBanglaJson(parsed as unknown as OpenBanglaJson);
-  }
-  if (isKonthoJson(parsed)) {
-    return fromKonthoJson(parsed);
-  }
-  if (isBornoJson(parsed)) {
-    return fromBornoJson(parsed);
-  }
-  return normalizeDoc(parsed);
+  const parsed = JSON.parse(jsonText) as unknown;
+  return layoutDocumentFromValue(parsed);
 }
 

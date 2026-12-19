@@ -149,6 +149,156 @@ function applyCompiled(rule: CompiledRule, text: string): string {
   }
 }
 
+function codePointLength(text: string): number {
+  return Array.from(text).length;
+}
+
+function rangesOverlap(
+  start: number,
+  end: number,
+  otherStart: number,
+  otherEnd: number
+): boolean {
+  if (start === end) {
+    return otherStart <= start && otherEnd > start;
+  }
+  return otherStart < end && otherEnd > start;
+}
+
+function laterRuleDominates(
+  text: string,
+  start: number,
+  end: number,
+  matchLength: number,
+  later: CompiledRule[],
+  laterStart = 0
+): boolean {
+  for (let ruleIndex = laterStart; ruleIndex < later.length; ruleIndex += 1) {
+    const rule = later[ruleIndex];
+    if (rule.kind === 'literal') {
+      const key = rule.literal ?? '';
+      if (!key || codePointLength(key) <= matchLength) continue;
+      let search = 0;
+      for (;;) {
+        const pos = text.indexOf(key, search);
+        if (pos === -1) break;
+        if (rangesOverlap(start, end, pos, pos + key.length)) {
+          return true;
+        }
+        search = pos + 1;
+      }
+      continue;
+    }
+    const re = rule.regex;
+    if (!re) continue;
+    re.lastIndex = 0;
+    try {
+      for (;;) {
+        const m = re.exec(text);
+        if (!m) break;
+        if (
+          codePointLength(m[0]) > matchLength &&
+          rangesOverlap(start, end, m.index, m.index + m[0].length)
+        ) {
+          re.lastIndex = 0;
+          return true;
+        }
+        if (m[0].length === 0) {
+          const cp = text.codePointAt(re.lastIndex);
+          re.lastIndex += cp !== undefined && cp > 0xffff ? 2 : 1;
+        }
+      }
+    } catch {
+      // Ignore runtime regex errors in lower-priority rules.
+    }
+    re.lastIndex = 0;
+  }
+  return false;
+}
+
+function applyLiteralWithLater(
+  key: string,
+  text: string,
+  replacement: string,
+  later: CompiledRule[],
+  laterStart = 0
+): string {
+  if (!key) return text;
+  if (laterStart >= later.length) {
+    return applyLiteralAll(text, key, replacement);
+  }
+  const keyLength = codePointLength(key);
+  let out = '';
+  let lastEnd = 0;
+  let search = 0;
+  for (;;) {
+    const start = text.indexOf(key, search);
+    if (start === -1) break;
+    const end = start + key.length;
+    out += text.slice(lastEnd, start);
+    if (laterRuleDominates(text, start, end, keyLength, later, laterStart)) {
+      out += text.slice(start, end);
+    } else {
+      out += replacement;
+    }
+    lastEnd = end;
+    search = end;
+  }
+  out += text.slice(lastEnd);
+  return out;
+}
+
+function applyCompiledWithLater(
+  rule: CompiledRule,
+  text: string,
+  later: CompiledRule[],
+  laterStart = 0
+): string {
+  if (rule.kind === 'literal') {
+    return applyLiteralWithLater(rule.literal ?? '', text, rule.replacement, later, laterStart);
+  }
+  const re = rule.regex;
+  if (!re) return text;
+  if (laterStart >= later.length) {
+    return applyCompiled(rule, text);
+  }
+  try {
+    re.lastIndex = 0;
+    return text.replace(re, (match, ...args) => {
+      const tail = args[args.length - 1];
+      const groupEnd = typeof tail === 'object' && tail !== null ? args.length - 3 : args.length - 2;
+      const offset = Number(args[groupEnd]);
+      const groups = args.slice(0, Math.max(0, groupEnd)) as Array<string | undefined>;
+      if (
+        laterRuleDominates(
+          text,
+          offset,
+          offset + match.length,
+          codePointLength(match),
+          later,
+          laterStart
+        )
+      ) {
+        return match;
+      }
+      return expandReplacement(rule.replacement, match, groups);
+    });
+  } catch {
+    return applyLiteralAll(text, re.source, rule.replacement);
+  }
+}
+
+function compareCodePoints(a: string, b: string): number {
+  const ac = Array.from(a);
+  const bc = Array.from(b);
+  const length = Math.min(ac.length, bc.length);
+  for (let i = 0; i < length; i += 1) {
+    const diff = ac[i].codePointAt(0)! - bc[i].codePointAt(0)!;
+    if (diff !== 0) return diff;
+  }
+  return ac.length - bc.length;
+}
+
 function compileRule(rule: PhoneticRule, idx: number, warnings: string[]): CompiledRule {
   try {
     const regex = new RegExp(rule.pattern, 'gu');
@@ -170,6 +320,44 @@ function stripIgnore(input: string, ignoreChars: string[]): string {
     }
   }
   return out;
+}
+
+function leadingDependentVowel(ordinary: string): { sign: number; rest: string } | null {
+  const SIGNS: Array<[string, number]> = [
+    ['OI', 0x09c8],
+    ['OU', 0x09cc],
+    ['a', 0x09be],
+    ['A', 0x09be],
+    ['i', 0x09bf],
+    ['I', 0x09c0],
+    ['u', 0x09c1],
+    ['U', 0x09c2],
+    ['e', 0x09c7],
+    ['E', 0x09c7],
+    ['o', 0],
+    ['O', 0x09cb],
+  ];
+  for (const [key, sign] of SIGNS) {
+    if (ordinary.startsWith(key)) {
+      return { sign, rest: ordinary.slice(key.length) };
+    }
+  }
+  return null;
+}
+
+function applyCanonicalYaRules(input: string, output: string): string {
+  const BENGALI_INDEPENDENT_I = '\u0987';
+  const BENGALI_YA_PHALA = '\u09DF';
+  if (input.startsWith('yZ')) {
+    if (output.startsWith(BENGALI_INDEPENDENT_I + BENGALI_YA_PHALA)) {
+      return output.slice(2);
+    }
+  } else if (input.startsWith('y')) {
+    if (output.startsWith(BENGALI_INDEPENDENT_I)) {
+      return output.slice(1);
+    }
+  }
+  return output;
 }
 
 export class PhoneticEngine {
@@ -195,12 +383,12 @@ export class PhoneticEngine {
   }
 
   translate(input: string): string {
+    if (this.config.compat === 'avro_rust') {
+      return this.translateAvroRust(input);
+    }
     let text = input;
     if (!this.config.single_pass || !this.singleMain) {
-      for (const rule of this.normal) {
-        text = applyCompiled(rule, text);
-      }
-      return text;
+      return this.applyNormalRules(input);
     }
 
     for (const rule of this.singleRef) {
@@ -224,6 +412,223 @@ export class PhoneticEngine {
     } catch {
       return text;
     }
+  }
+
+  private applyNormalRules(input: string): string {
+    let text = input;
+    for (let i = 0; i < this.normal.length; i += 1) {
+      text = applyCompiledWithLater(this.normal[i], text, this.normal, i + 1);
+    }
+    return text;
+  }
+
+  private translateAvroRust(input: string): string {
+    for (const ch of input) {
+      const cp = ch.codePointAt(0)!;
+      if (cp > 0x7f && ch !== '\u200C' && ch !== '\u200D') {
+        return input;
+      }
+    }
+    return this.translateAvroEscaped(input);
+  }
+
+  private translateAvroEscaped(input: string): string {
+    const position = input.indexOf('\\');
+    if (position === -1) return this.translateAvroPlain(input);
+    let run = 0;
+    while (input[position + run] === '\\') run += 1;
+    const left = input.slice(0, position);
+    const right = input.slice(position + run);
+    let output: string;
+    let slashes: number;
+    if (run === 1) {
+      output = this.translateAvroPlain(left);
+      slashes = 1;
+    } else if (run === 2) {
+      output = left;
+      slashes = 0;
+    } else if (run % 2 === 1) {
+      output = left;
+      slashes = (run - 1) / 2;
+    } else {
+      output = this.translateAvroPlain(left);
+      slashes = run / 2;
+    }
+    return output + '\\'.repeat(slashes) + this.translateAvroEscaped(right);
+  }
+
+  private translateAvroPlain(input: string): string {
+    const output = this.translateAvroSpecialSequences(input);
+    return applyCanonicalYaRules(input, output);
+  }
+
+  private translateAvroSpecialSequences(input: string): string {
+    const HASANTA = '\u09CD';
+    const ZWNJ = '\u200C';
+    const ZWJ = '\u200D';
+    const VISARGA = '\u0983';
+    const KHANDA_TA = '\u09CE';
+    const CHANDRABINDU = '\u0981';
+    const NUKTA = '\u09BC';
+    const BENGALI_KA = '\u0995';
+
+    let output = '';
+    let ordinary = '';
+    let afterHasanta = false;
+    let afterKm = false;
+    let index = 0;
+
+    const flushOrdinary = (): void => {
+      if (!ordinary) return;
+      if (/^[\x00-\x7f]*$/.test(ordinary)) {
+        if (afterKm) {
+          flushAvroAfterKm();
+          return;
+        }
+        if (afterHasanta) {
+          const vowel = leadingDependentVowel(ordinary);
+          if (vowel) {
+            if (vowel.sign !== 0) output += String.fromCharCode(vowel.sign);
+            if (vowel.rest) output += this.applyNormalRules(vowel.rest);
+            ordinary = '';
+            return;
+          }
+        }
+        output += this.applyNormalRules(ordinary);
+      } else {
+        output += ordinary;
+      }
+      ordinary = '';
+    };
+
+    const flushAvroAfterKm = (): void => {
+      const converted = this.applyNormalRules(ordinary);
+      const next = ordinary.length > 1 ? ordinary[1] : '';
+      const keepHasanta = 'wryzYZ'.includes(next);
+      if (keepHasanta) {
+        output += converted;
+      } else if (converted.startsWith('\u09AE')) {
+        const afterM = converted.slice(1);
+        if (afterM.startsWith('\u09CD')) {
+          output += '\u09AE' + afterM.slice(1);
+        } else {
+          output += converted;
+        }
+      } else {
+        output += converted;
+      }
+      ordinary = '';
+    };
+
+    const emitToken = (text: string): void => {
+      flushOrdinary();
+      output += text;
+      afterHasanta = false;
+      afterKm = false;
+    };
+
+    while (index < input.length) {
+      if (input[index] === ',') {
+        if (input.startsWith(',..', index)) {
+          flushOrdinary();
+          output += HASANTA + ZWJ;
+          afterKm = false;
+          afterHasanta = true;
+          index += 3;
+          continue;
+        }
+        if (input.startsWith(',.', index)) {
+          flushOrdinary();
+          output += HASANTA + ZWNJ;
+          afterKm = false;
+          afterHasanta = true;
+          index += 2;
+          continue;
+        }
+        if (input.startsWith(',,', index)) {
+          flushOrdinary();
+          output += HASANTA;
+          afterKm = false;
+          afterHasanta = true;
+          index += 2;
+          continue;
+        }
+      }
+
+      if (input[index] === ':') {
+        let runEnd = index;
+        while (runEnd < input.length && input[runEnd] === ':') runEnd += 1;
+        const count = runEnd - index;
+        let backtick = runEnd;
+        if (input[backtick] === '\u200C' || input[backtick] === '\u200D') {
+          backtick += 1;
+        }
+        flushOrdinary();
+        afterHasanta = false;
+        afterKm = false;
+        if (input[backtick] === '`') {
+          output += VISARGA.repeat(Math.max(0, count - 1)) + ':';
+          index = backtick + 1;
+        } else {
+          output += VISARGA.repeat(count);
+          index = runEnd;
+        }
+        continue;
+      }
+
+      if (input.startsWith('t``', index)) {
+        emitToken(KHANDA_TA);
+        index += 3;
+        continue;
+      }
+
+      if (input.startsWith('TH', index)) {
+        emitToken(KHANDA_TA);
+        index += 2;
+        continue;
+      }
+
+      if (input[index] === 'X') {
+        emitToken(KHANDA_TA);
+        index += 1;
+        continue;
+      }
+
+      if (input.startsWith('xx', index)) {
+        emitToken(CHANDRABINDU);
+        index += 2;
+        continue;
+      }
+
+      if (input.startsWith('./', index)) {
+        emitToken(NUKTA);
+        index += 2;
+        continue;
+      }
+
+      const lastOrdinary = ordinary.length > 0 ? ordinary[ordinary.length - 1] : '';
+      const kmConsumed = lastOrdinary === 'k' || lastOrdinary === 'l' || lastOrdinary === 'n' || lastOrdinary === 's';
+      if (!kmConsumed && input.startsWith('km', index)) {
+        flushOrdinary();
+        output += BENGALI_KA + HASANTA;
+        afterHasanta = true;
+        afterKm = true;
+        index += 1;
+        continue;
+      }
+
+      if (input.startsWith('``', index)) {
+        emitToken('`');
+        index += 2;
+        continue;
+      }
+
+      ordinary += input[index];
+      index += 1;
+    }
+
+    flushOrdinary();
+    return output;
   }
 
   private rebuild(): void {
@@ -260,8 +665,8 @@ export class PhoneticEngine {
       rest.sort((a, b) => {
         const lenDiff = Array.from(b.rule.pattern).length - Array.from(a.rule.pattern).length;
         if (lenDiff !== 0) return lenDiff;
-        if (b.rule.pattern > a.rule.pattern) return 1;
-        if (b.rule.pattern < a.rule.pattern) return -1;
+        const patternDiff = compareCodePoints(a.rule.pattern, b.rule.pattern);
+        if (patternDiff !== 0) return patternDiff;
         return a.origIdx - b.origIdx;
       });
 
@@ -311,11 +716,25 @@ export class PhoneticSession {
         this.commitWord(' ');
       } else if (ch === '\n' || ch === '\r') {
         this.commitWord('\n');
+      } else if (this.isNonJoinerChar(ch)) {
+        this.flushNonJoiner(ch);
       } else {
         this.rawWord += ch;
       }
     }
     return this.text();
+  }
+
+  private isNonJoinerChar(ch: string): boolean {
+    return this.config.non_joiner_chars.some((entry) => entry === ch);
+  }
+
+  private flushNonJoiner(ch: string): void {
+    if (this.rawWord.length > 0) {
+      this.committed += stripIgnore(this.engine.translate(this.rawWord), this.config.ignore_chars);
+      this.rawWord = '';
+    }
+    this.committed += stripIgnore(this.engine.translate(ch), this.config.ignore_chars);
   }
 
   backspace(): string {
@@ -496,17 +915,17 @@ export function swapKeysValues(rules: PhoneticRule[]): PhoneticRule[] {
 export function applyTester(rules: PhoneticRule[], text: string): TesterStep[] {
   let current = text;
   const steps: TesterStep[] = [];
+  const warnings: string[] = [];
+  const compiled: Array<{ index: number; rule: CompiledRule }> = [];
   rules.forEach((rule, idx) => {
     if (!rule.enabled || !rule.pattern) return;
-    let next: string;
-    try {
-      const re = new RegExp(rule.pattern, 'gu');
-      next = applyCompiled({ kind: 'regex', regex: re, replacement: rule.replacement }, current);
-    } catch {
-      next = applyLiteralAll(current, rule.pattern, rule.replacement);
-    }
+    compiled.push({ index: idx, rule: compileRule(rule, idx, warnings) });
+  });
+  compiled.forEach((entry, pos) => {
+    const later = compiled.slice(pos + 1).map((item) => item.rule);
+    const next = applyCompiledWithLater(entry.rule, current, later);
     if (next !== current) {
-      steps.push({ index: idx, before: current, after: next });
+      steps.push({ index: entry.index, before: current, after: next });
       current = next;
     }
   });

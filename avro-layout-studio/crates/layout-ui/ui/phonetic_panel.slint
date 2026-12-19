@@ -76,7 +76,7 @@ export component PhoneticPanel inherits Rectangle {
                     }
                 }
                 Text {
-                    text: "Rules run top to bottom. Use $1 (or ${1}) for group references and $$ for a literal $.";
+                    text: "Rules run top to bottom with Longest Match First priority. Use $1 (or ${1}) for group references and $$ for a literal $.";
                     font-size: 11px;
                     color: AppTheme.text-secondary;
                     wrap: word-wrap;
@@ -136,7 +136,7 @@ export component PhoneticPanel inherits Rectangle {
                     VerticalLayout {
                         spacing: 3px;
                         horizontal-stretch: 1;
-                        Text { text: "Non-Joiner Chars"; font-size: 11px; color: AppTheme.text-secondary; }
+                        Text { text: "Non-Joiner Chars (flush buffer)"; font-size: 11px; color: AppTheme.text-secondary; }
                         LineEdit {
                             text <=> root.non-joiner-chars;
                             read-only: root.read-only;
@@ -162,7 +162,7 @@ export component PhoneticPanel inherits Rectangle {
                     VerticalLayout {
                         spacing: 3px;
                         horizontal-stretch: 1;
-                        Text { text: "Dictionary ID"; font-size: 11px; color: AppTheme.text-secondary; }
+                        Text { text: "Dictionary ID (metadata)"; font-size: 11px; color: AppTheme.text-secondary; }
                         LineEdit {
                             text <=> root.dictionary-id;
                             read-only: root.read-only;
@@ -173,7 +173,7 @@ export component PhoneticPanel inherits Rectangle {
                     VerticalLayout {
                         spacing: 3px;
                         horizontal-stretch: 1;
-                        Text { text: "Reverse Map ID"; font-size: 11px; color: AppTheme.text-secondary; }
+                        Text { text: "Reverse Map ID (metadata)"; font-size: 11px; color: AppTheme.text-secondary; }
                         LineEdit {
                             text <=> root.reverse-map-id;
                             read-only: root.read-only;
@@ -240,7 +240,7 @@ export component PhoneticPanel inherits Rectangle {
                 VerticalLayout {
                     spacing: 4px;
                     Text {
-                        text: "Rule Tester";
+                        text: "Rule Tester (raw output, ignore chars preserved)";
                         font-size: 11px;
                         font-weight: 600;
                         color: AppTheme.text-secondary;
@@ -277,6 +277,12 @@ export component PhoneticPanel inherits Rectangle {
                                 text: root.tester-trace;
                                 font-size: 11px;
                                 color: AppTheme.text-secondary;
+                                wrap: word-wrap;
+                            }
+                            if root.single-pass && root.tester-trace != "" : Text {
+                                text: "Trace lists normal-mode chain steps; output above uses single-pass ordering.";
+                                font-size: 10px;
+                                color: AppTheme.warning;
                                 wrap: word-wrap;
                             }
                         }

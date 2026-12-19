@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDown,
@@ -25,6 +25,12 @@ import {
 import type { LayoutDocument, LayoutMeta, PhoneticConfig, PhoneticRule } from '../core/schema';
 import type { ValidationIssue } from '../core/validator';
 
+const parseBlockedKeys = (text: string) =>
+  text
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
 interface PhoneticPanelProps {
   doc: LayoutDocument;
   issues: ValidationIssue[];
@@ -43,6 +49,17 @@ export const PhoneticPanel: React.FC<PhoneticPanelProps> = ({
   const [testerInput, setTesterInput] = useState('amar');
   const [showSettings, setShowSettings] = useState(true);
   const [showMeta, setShowMeta] = useState(false);
+  const [blockedKeysDraft, setBlockedKeysDraft] = useState(
+    doc.phonetic.blocked_keys.join(', ')
+  );
+
+  useEffect(() => {
+    setBlockedKeysDraft((draft) => {
+      const draftKeys = parseBlockedKeys(draft).join('\u0000');
+      const docKeys = doc.phonetic.blocked_keys.join('\u0000');
+      return draftKeys === docKeys ? draft : doc.phonetic.blocked_keys.join(', ');
+    });
+  }, [doc.phonetic.blocked_keys]);
 
   const { rules, single_pass } = doc.phonetic;
 
@@ -162,7 +179,8 @@ export const PhoneticPanel: React.FC<PhoneticPanelProps> = ({
           </div>
         </div>
         <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-neutral-400">
-          Rules run top to bottom. Use <code className="font-mono-tabular">$1</code> (or{' '}
+          Rules run top to bottom with Longest Match First priority. Use{' '}
+          <code className="font-mono-tabular">$1</code> (or{' '}
           <code className="font-mono-tabular">{'${1}'}</code>) for group references and{' '}
           <code className="font-mono-tabular">$$</code> for a literal{' '}
           <code className="font-mono-tabular">$</code>.
@@ -229,7 +247,7 @@ export const PhoneticPanel: React.FC<PhoneticPanelProps> = ({
                 </label>
 
                 <label className="space-y-1 text-[11px] text-slate-600 dark:text-neutral-400">
-                  <span>Non-Joiner Chars</span>
+                  <span>Non-Joiner Chars (flush buffer)</span>
                   <input
                     type="text"
                     readOnly={readOnly}
@@ -248,23 +266,19 @@ export const PhoneticPanel: React.FC<PhoneticPanelProps> = ({
                 <input
                   type="text"
                   readOnly={readOnly}
-                  value={doc.phonetic.blocked_keys.join(', ')}
+                  value={blockedKeysDraft}
                   placeholder="Digit1, Tab"
-                  onChange={(e) =>
-                    onUpdatePhonetic({
-                      blocked_keys: e.target.value
-                        .split(',')
-                        .map((s) => s.trim())
-                        .filter(Boolean),
-                    })
-                  }
+                  onChange={(e) => {
+                    setBlockedKeysDraft(e.target.value);
+                    onUpdatePhonetic({ blocked_keys: parseBlockedKeys(e.target.value) });
+                  }}
                   className="font-mono-tabular w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 outline-none focus:border-sky-600 read-only:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:read-only:bg-neutral-900"
                 />
               </label>
 
               <div className="grid grid-cols-2 gap-2">
                 <label className="space-y-1 text-[11px] text-slate-600 dark:text-neutral-400">
-                  <span>Dictionary ID</span>
+                  <span>Dictionary ID (metadata)</span>
                   <input
                     type="text"
                     readOnly={readOnly}
@@ -275,7 +289,7 @@ export const PhoneticPanel: React.FC<PhoneticPanelProps> = ({
                   />
                 </label>
                 <label className="space-y-1 text-[11px] text-slate-600 dark:text-neutral-400">
-                  <span>Reverse Map ID</span>
+                  <span>Reverse Map ID (metadata)</span>
                   <input
                     type="text"
                     readOnly={readOnly}
@@ -351,7 +365,7 @@ export const PhoneticPanel: React.FC<PhoneticPanelProps> = ({
 
           <div className="space-y-1.5">
             <label className="block text-[11px] font-medium text-slate-600 dark:text-neutral-400">
-              Rule Tester (raw translation, ignore chars preserved)
+              Rule Tester (raw output, ignore chars preserved)
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -367,6 +381,11 @@ export const PhoneticPanel: React.FC<PhoneticPanelProps> = ({
             </div>
             {testerInput && testerResult.steps.length > 0 && (
               <div className="font-mono-tabular space-y-0.5 border-t border-slate-100 pt-1.5 text-[11px] text-slate-500 dark:border-neutral-800 dark:text-neutral-400">
+                {single_pass && (
+                  <div className="font-sans text-[10px] text-amber-600 dark:text-amber-400">
+                    Trace lists normal-mode chain steps; output above uses single-pass ordering.
+                  </div>
+                )}
                 {testerResult.steps.map((s) => (
                   <div key={`${s.index}-${s.after}`} className="flex items-baseline gap-2">
                     <span className="w-7 shrink-0 text-right text-slate-400">#{s.index + 1}</span>

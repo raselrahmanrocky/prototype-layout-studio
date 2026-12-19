@@ -130,15 +130,12 @@ export component MainWindow inherits Window {
     callback run-phonetic-tester(string);
 
     property <bool> is-wide: root.width >= 1040px;
+    in-out property <int> focus-layer-request: -1;
+    in-out property <int> focus-layer-nonce: 0;
 
     public function focus-active-layer-input(layer: int) {
-        if (root.editor-mode) {
-            if (root.is-wide) {
-                sidebar-wide.focus-layer-input(layer);
-            } else {
-                sidebar-narrow.focus-layer-input(layer);
-            }
-        }
+        root.focus-layer-request = layer;
+        root.focus-layer-nonce += 1;
     }
 
     global-focus := FocusScope {
@@ -190,6 +187,8 @@ export component MainWindow inherits Window {
     }
 
     VerticalLayout {
+        x: 0px;
+        y: 0px;
         padding: 12px;
         spacing: 10px;
 
@@ -363,6 +362,8 @@ export component MainWindow inherits Window {
                     max-height: root.layout-kind == 0 ? 9999px : 0px;
                     width: 360px;
                     read-only: !root.editor-mode;
+                    focus-layer-request: root.focus-layer-request;
+                    focus-layer-nonce: root.focus-layer-nonce;
                     selected-key-code: root.selected-key-code;
                     selected-key-label: root.selected-key-label;
                     focused-layer-index <=> root.focused-layer-index;
@@ -446,6 +447,8 @@ export component MainWindow inherits Window {
                     visible: root.layout-kind == 0;
                     max-height: root.layout-kind == 0 ? 9999px : 0px;
                     read-only: !root.editor-mode;
+                    focus-layer-request: root.focus-layer-request;
+                    focus-layer-nonce: root.focus-layer-nonce;
                     min-height: root.layout-kind == 0 ? 260px : 0px;
                     selected-key-code: root.selected-key-code;
                     selected-key-label: root.selected-key-label;

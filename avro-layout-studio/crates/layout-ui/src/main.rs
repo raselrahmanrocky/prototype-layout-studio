@@ -4,11 +4,11 @@ use layout_core::{
     all_rows, apply_tester, find_chained, find_duplicate_patterns, find_key, find_redundant,
     has_backslash_group_ref, keys::key_code_from_char, list_presets, load_preset,
     parse_any_layout_json, pattern_compile_error, sort_by_length, sort_chains, swap_keys_values,
-    validate_document, KeyLayer, KeyMapping, KeySequence, LayoutDocument, LayoutEngineKind,
+    validate_document, KeyLayer, KeySequence, LayoutDocument, LayoutEngineKind,
     LengthColumn, PhoneticEngine, PhoneticRule, PhoneticSession, SimulatorEngine,
     ValidationSeverity,
 };
-use slint::{ModelRc, SharedString, VecModel};
+use slint::{Model, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -318,7 +318,10 @@ fn build_row_model(state: &AppState, row_idx: usize) -> ModelRc<KeycapData> {
     ModelRc::new(VecModel::from(items))
 }
 
-fn build_phonetic_rule_items(doc: &LayoutDocument) -> Vec<PhoneticRuleItem> {
+fn build_phonetic_rule_items(
+    doc: &LayoutDocument,
+    issues: &[layout_core::ValidationIssue],
+) -> Vec<PhoneticRuleItem> {
     let rules = &doc.phonetic.rules;
     let chained: HashSet<usize> = find_chained(rules).into_iter().collect();
     let redundant: HashSet<usize> = find_redundant(rules).into_iter().collect();
@@ -335,14 +338,22 @@ fn build_phonetic_rule_items(doc: &LayoutDocument) -> Vec<PhoneticRuleItem> {
             } else {
                 if r.pattern.is_empty() {
                     tags.push("empty pattern".to_string());
-                } else if let Some(err) = pattern_compile_error(&r.pattern) {
-                    is_error = true;
-                    let mode_note = if doc.phonetic.single_pass {
-                        "escaped literal"
-                    } else {
-                        "literal fallback"
-                    };
-                    tags.push(format!("invalid regex ({mode_note}): {err}"));
+                } else {
+                    let field = format!("phonetic.rules[{idx}].pattern");
+                    let flagged = issues.iter().any(|issue| {
+                        issue.field == field && issue.message.contains("invalid regex")
+                    });
+                    if flagged {
+                        if let Some(err) = pattern_compile_error(&r.pattern) {
+                            is_error = true;
+                            let mode_note = if doc.phonetic.single_pass {
+                                "escaped literal"
+                            } else {
+                                "literal fallback"
+                            };
+                            tags.push(format!("invalid regex ({mode_note}): {err}"));
+                        }
+                    }
                 }
                 if has_backslash_group_ref(&r.replacement) {
                     tags.push("use $1".to_string());
@@ -370,6 +381,26 @@ fn build_phonetic_rule_items(doc: &LayoutDocument) -> Vec<PhoneticRuleItem> {
         .collect()
 }
 
+fn sync_phonetic_rules_ui(
+    window: &MainWindow,
+    state: &AppState,
+    issues: &[layout_core::ValidationIssue],
+) {
+    let items = build_phonetic_rule_items(&state.doc, issues);
+    let existing = window.get_phonetic_rules();
+    if let Some(model) = existing.as_any().downcast_ref::<VecModel<PhoneticRuleItem>>() {
+        if model.row_count() == items.len() {
+            for (idx, item) in items.into_iter().enumerate() {
+                if model.row_data(idx).as_ref() != Some(&item) {
+                    model.set_row_data(idx, item);
+                }
+            }
+            return;
+        }
+    }
+    window.set_phonetic_rules(ModelRc::new(VecModel::from(items)));
+}
+
 fn update_tester_ui(window: &MainWindow, state: &AppState) {
     let input = window.get_phonetic_tester_input().to_string();
     if input.is_empty() {
@@ -393,6 +424,17 @@ fn format_codepoints(s: &str) -> String {
         .map(|c| format!("U+{:04X}", c as u32))
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+fn parse_char_list(text: &str) -> Vec<String> {
+    text.chars().map(|c| c.to_string()).collect()
+}
+
+fn parse_blocked_keys(text: &str) -> Vec<String> {
+    text.split(',')
+        .map(|item| item.trim().to_string())
+        .filter(|item| !item.is_empty())
+        .collect()
 }
 
 fn sync_all_ui(window: &MainWindow, state: &AppState) {
@@ -535,22 +577,38 @@ fn sync_all_ui(window: &MainWindow, state: &AppState) {
     // Phonetic fields & rules
     window.set_phonetic_single_pass(state.doc.phonetic.single_pass);
     window.set_phonetic_macro_translate(state.doc.phonetic.macro_translate);
-    window.set_phonetic_ignore_chars(SharedString::from(state.doc.phonetic.ignore_chars.join("")));
-    window.set_phonetic_non_joiner_chars(SharedString::from(
-        state.doc.phonetic.non_joiner_chars.join(""),
-    ));
-    window.set_phonetic_blocked_keys(SharedString::from(
-        state.doc.phonetic.blocked_keys.join(", "),
-    ));
-    window.set_phonetic_dictionary_id(SharedString::from(
-        state.doc.phonetic.dictionary_id.as_str(),
-    ));
-    window.set_phonetic_reverse_map_id(SharedString::from(
-        state.doc.phonetic.reverse_map_id.as_str(),
-    ));
-    window.set_phonetic_rules(ModelRc::new(VecModel::from(build_phonetic_rule_items(
-        &state.doc,
-    ))));
+    if parse_char_list(window.get_phonetic_ignore_chars().as_str())
+        != state.doc.phonetic.ignore_chars
+    {
+        window.set_phonetic_ignore_chars(SharedString::from(
+            state.doc.phonetic.ignore_chars.join(""),
+        ));
+    }
+    if parse_char_list(window.get_phonetic_non_joiner_chars().as_str())
+        != state.doc.phonetic.non_joiner_chars
+    {
+        window.set_phonetic_non_joiner_chars(SharedString::from(
+            state.doc.phonetic.non_joiner_chars.join(""),
+        ));
+    }
+    if parse_blocked_keys(window.get_phonetic_blocked_keys().as_str())
+        != state.doc.phonetic.blocked_keys
+    {
+        window.set_phonetic_blocked_keys(SharedString::from(
+            state.doc.phonetic.blocked_keys.join(", "),
+        ));
+    }
+    if window.get_phonetic_dictionary_id().as_str() != state.doc.phonetic.dictionary_id {
+        window.set_phonetic_dictionary_id(SharedString::from(
+            state.doc.phonetic.dictionary_id.as_str(),
+        ));
+    }
+    if window.get_phonetic_reverse_map_id().as_str() != state.doc.phonetic.reverse_map_id {
+        window.set_phonetic_reverse_map_id(SharedString::from(
+            state.doc.phonetic.reverse_map_id.as_str(),
+        ));
+    }
+    sync_phonetic_rules_ui(window, state, &issues);
     update_tester_ui(window, state);
 }
 
@@ -866,7 +924,7 @@ fn main() -> Result<(), slint::PlatformError> {
         window.on_update_key_layer(move |layer_idx, val| {
             let mut s = st.borrow_mut();
             if let Some(code) = s.selected_key.clone() {
-                let entry = s.doc.keymap.entry(code).or_insert_with(KeyMapping::default);
+                let entry = s.doc.keymap.entry(code).or_default();
                 let layer = layer_from_index(layer_idx);
                 entry.set(layer, val.to_string());
                 if layer == KeyLayer::AltGr {
@@ -918,7 +976,7 @@ fn main() -> Result<(), slint::PlatformError> {
             let mut s = st.borrow_mut();
             if let Some(code) = s.selected_key.clone() {
                 let layer = layer_from_index(layer_idx);
-                let entry = s.doc.keymap.entry(code).or_insert_with(KeyMapping::default);
+                let entry = s.doc.keymap.entry(code).or_default();
                 let mut current = entry.get(layer).to_string();
                 current.push_str(ch.as_str());
                 entry.set(layer, current);
@@ -1207,25 +1265,12 @@ fn main() -> Result<(), slint::PlatformError> {
             let mut s = st.borrow_mut();
             s.doc.phonetic.single_pass = win.get_phonetic_single_pass();
             s.doc.phonetic.macro_translate = win.get_phonetic_macro_translate();
-            s.doc.phonetic.ignore_chars = win
-                .get_phonetic_ignore_chars()
-                .as_str()
-                .chars()
-                .map(|c| c.to_string())
-                .collect();
-            s.doc.phonetic.non_joiner_chars = win
-                .get_phonetic_non_joiner_chars()
-                .as_str()
-                .chars()
-                .map(|c| c.to_string())
-                .collect();
-            s.doc.phonetic.blocked_keys = win
-                .get_phonetic_blocked_keys()
-                .as_str()
-                .split(',')
-                .map(|item| item.trim().to_string())
-                .filter(|item| !item.is_empty())
-                .collect();
+            s.doc.phonetic.ignore_chars =
+                parse_char_list(win.get_phonetic_ignore_chars().as_str());
+            s.doc.phonetic.non_joiner_chars =
+                parse_char_list(win.get_phonetic_non_joiner_chars().as_str());
+            s.doc.phonetic.blocked_keys =
+                parse_blocked_keys(win.get_phonetic_blocked_keys().as_str());
             s.doc.phonetic.dictionary_id = win.get_phonetic_dictionary_id().to_string();
             s.doc.phonetic.reverse_map_id = win.get_phonetic_reverse_map_id().to_string();
             s.sync_phonetic_config();
@@ -1376,4 +1421,19 @@ fn main() -> Result<(), slint::PlatformError> {
     }
 
     window.run()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_blocked_keys, parse_char_list};
+
+    #[test]
+    fn phonetic_list_setting_parsers() {
+        assert_eq!(parse_char_list("⠀."), vec!["⠀".to_string(), ".".to_string()]);
+        assert_eq!(
+            parse_blocked_keys("Digit1, Tab,"),
+            vec!["Digit1".to_string(), "Tab".to_string()]
+        );
+        assert!(parse_blocked_keys(" , ").is_empty());
+    }
 }

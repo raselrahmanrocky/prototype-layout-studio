@@ -191,6 +191,8 @@ pub struct PhoneticConfig {
     pub blocked_keys: Vec<String>,
     pub dictionary_id: String,
     pub reverse_map_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub compat: Option<String>,
     pub rules: Vec<PhoneticRule>,
 }
 
@@ -301,8 +303,10 @@ mod tests {
 
     #[test]
     fn phonetic_json_preserves_order_and_duplicates() {
-        let mut doc = LayoutDocument::default();
-        doc.engine = LayoutEngineKind::Phonetic;
+        let mut doc = LayoutDocument {
+            engine: LayoutEngineKind::Phonetic,
+            ..Default::default()
+        };
         doc.phonetic.rules = vec![
             PhoneticRule {
                 pattern: "a".to_string(),
@@ -331,6 +335,25 @@ mod tests {
         assert_eq!(parsed.phonetic.rules[0].replacement, "া");
         assert_eq!(parsed.phonetic.rules[2].pattern, "a");
         assert!(!parsed.phonetic.rules[2].enabled);
+    }
+
+    #[test]
+    fn phonetic_settings_round_trip() {
+        let mut doc = LayoutDocument {
+            engine: LayoutEngineKind::Phonetic,
+            ..Default::default()
+        };
+        doc.phonetic.single_pass = true;
+        doc.phonetic.macro_translate = true;
+        doc.phonetic.ignore_chars = vec!["⠀".to_string()];
+        doc.phonetic.non_joiner_chars = vec![".".to_string()];
+        doc.phonetic.blocked_keys = vec!["Digit1".to_string(), "Tab".to_string()];
+        doc.phonetic.dictionary_id = "bangla_dict".to_string();
+        doc.phonetic.reverse_map_id = "reverse".to_string();
+        doc.phonetic.compat = Some("avro_rust".to_string());
+        let json = doc.to_json_pretty().expect("serialize");
+        let parsed = LayoutDocument::from_json_str(&json).expect("deserialize");
+        assert_eq!(parsed.phonetic, doc.phonetic);
     }
 }
 

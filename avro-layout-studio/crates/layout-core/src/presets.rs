@@ -18,6 +18,8 @@ const PRESET_AVRO_PHONETIC_CUSTOM: &str =
     include_str!("../../../assets/presets/avro_phonetic_custom.json");
 const PRESET_AVRO_PHONETIC_DEMO: &str =
     include_str!("../../../assets/presets/avro_phonetic_demo.json");
+const PRESET_AVRO_PHONETIC_OFFICIAL: &str =
+    include_str!("../../../assets/presets/avro_phonetic_official.json");
 
 pub fn list_presets() -> Vec<PresetInfo> {
     vec![
@@ -38,6 +40,12 @@ pub fn list_presets() -> Vec<PresetInfo> {
             name: "Avro Phonetic Demo",
             engine: LayoutEngineKind::Phonetic,
             raw_json: PRESET_AVRO_PHONETIC_DEMO,
+        },
+        PresetInfo {
+            id: "avro-phonetic-official",
+            name: "Avro Phonetic (Official)",
+            engine: LayoutEngineKind::Phonetic,
+            raw_json: PRESET_AVRO_PHONETIC_OFFICIAL,
         },
         PresetInfo {
             id: "borno",
@@ -84,7 +92,7 @@ pub fn load_preset(id: &str) -> Result<LayoutDocument, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::phonetic::PhoneticSession;
+    use crate::phonetic::{pattern_compile_error, PhoneticSession};
     use crate::validator::has_blocking_errors;
 
     #[test]
@@ -108,6 +116,83 @@ mod tests {
             session.key_text(k);
         }
         assert_eq!(session.text(), "প্রি");
+    }
+
+    #[test]
+    fn phonetic_official_preset_loads_validates_and_translates() {
+        let doc = load_preset("avro-phonetic-official").expect("load official preset");
+        assert_eq!(doc.engine, LayoutEngineKind::Phonetic);
+        assert_eq!(doc.phonetic.compat.as_deref(), Some("avro_rust"));
+        assert_eq!(doc.phonetic.rules.len(), 671);
+        assert!(!has_blocking_errors(&doc));
+        for (idx, rule) in doc.phonetic.rules.iter().enumerate() {
+            assert_eq!(
+                pattern_compile_error(&rule.pattern),
+                None,
+                "rule #{idx} failed to compile: {}",
+                rule.pattern
+            );
+        }
+
+        let round_trip =
+            LayoutDocument::from_json_str(&doc.to_json_pretty().expect("json")).expect("reparse");
+        assert_eq!(round_trip.phonetic, doc.phonetic);
+
+        let session = PhoneticSession::new(&doc.phonetic);
+        let cases = [
+            ("amar", "আমার"),
+            ("tumi", "তুমি"),
+            ("bangla", "বাংলা"),
+            ("shikkha", "শিক্ষা"),
+            ("kkhN", "ক্ষ্ণ"),
+            ("rri", "ঋ"),
+            ("kri", "ক্রি"),
+            ("ka", "কা"),
+            ("kAlo", "কাল"),
+            ("OI`", "ৈ"),
+            ("a`", "া"),
+            ("123", "১২৩"),
+            ("3.14", "৩.১৪"),
+            ("...", "..."),
+            ("..", "।।"),
+            (":", "ঃ"),
+            ("^", "ঁ"),
+            (",,", "\u{09CD}"),
+            (",.", "\u{09CD}\u{200C}"),
+            (",..", "\u{09CD}\u{200D}"),
+            ("k,,a", "ক\u{09CD}\u{09BE}"),
+            ("::`", "\u{0983}:"),
+            (":::\u{200D}`", "\u{0983}\u{0983}:"),
+            ("$", "৳"),
+            ("t``", "ৎ"),
+            ("THa", "ৎআ"),
+            ("Xa", "ৎআ"),
+            ("xxa", "ঁআ"),
+            ("k./a", "ক\u{09BC}আ"),
+            ("``", "`"),
+            ("t```", "ৎ"),
+            ("t````", "ৎ`"),
+            ("km", "ক্ম"),
+            ("kma", "ক্মা"),
+            ("kmr", "ক্ম্র"),
+            ("y", "\u{09DF}"),
+            ("Y", "\u{09DF}"),
+            ("yy", "\u{09DF}\u{09CD}\u{09AF}"),
+            ("YY", "\u{09DF}\u{09DF}"),
+            ("yZ", "\u{09CD}\u{09AF}"),
+            ("facebook\\\\-er", "facebook-এর"),
+            ("a\\b", "আ\\ব"),
+            ("a\\\\b", "aব"),
+            ("a\\\\\\b", "a\\ব"),
+            ("a\\\\\\\\b", "আ\\\\ব"),
+            ("ami বাংলা", "ami বাংলা"),
+            ("বাংলা", "বাংলা"),
+            ("bhalObasi", "ভালোবাসি"),
+            ("Bangladesh", "বাংলাদেশ"),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(session.translate_now(input), expected, "input {input}");
+        }
     }
 
     #[test]

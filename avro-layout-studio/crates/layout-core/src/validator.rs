@@ -174,8 +174,10 @@ mod tests {
 
     #[test]
     fn phonetic_validation_reports_warnings_and_errors() {
-        let mut doc = LayoutDocument::default();
-        doc.engine = LayoutEngineKind::Phonetic;
+        let mut doc = LayoutDocument {
+            engine: LayoutEngineKind::Phonetic,
+            ..Default::default()
+        };
         doc.meta.name = "Test Phonetic".to_string();
         doc.phonetic.ignore_chars = vec!["ab".to_string()];
         doc.phonetic.non_joiner_chars = vec!["".to_string()];
@@ -211,8 +213,10 @@ mod tests {
 
     #[test]
     fn schema_version_check_accepts_v1_and_v2() {
-        let mut doc = LayoutDocument::default();
-        doc.schema_version = 1;
+        let mut doc = LayoutDocument {
+            schema_version: 1,
+            ..Default::default()
+        };
         assert!(!has_blocking_errors(&doc));
         doc.schema_version = 2;
         assert!(!has_blocking_errors(&doc));

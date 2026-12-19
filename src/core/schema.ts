@@ -95,6 +95,7 @@ export interface PhoneticConfig {
   blocked_keys: string[];
   dictionary_id: string;
   reverse_map_id: string;
+  compat?: string;
   rules: PhoneticRule[];
 }
 

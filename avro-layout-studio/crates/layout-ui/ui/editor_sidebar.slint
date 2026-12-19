@@ -67,6 +67,8 @@ export component EditorSidebar inherits Rectangle {
     in-out property <int> focused-layer-index: 0;
     in-out property <bool> show-helpers: true;
     in property <bool> read-only: false;
+    in property <int> focus-layer-request: -1;
+    in property <int> focus-layer-nonce: 0;
 
     in-out property <string> layer-normal: "";
     in-out property <string> layer-shift: "";
@@ -77,18 +79,22 @@ export component EditorSidebar inherits Rectangle {
     callback insert-helper-char(string);
 
     public function focus-layer-input(layer: int) {
-        if (root.selected-key-code != "") {
+        if (root.selected-key-code != "" && !root.read-only && layer >= 0 && layer < 4) {
             root.focused-layer-index = layer;
-            if (layer == 1) {
+            if (layer == 0) {
+                input-normal.focus();
+            } else if (layer == 1) {
                 input-shift.focus();
             } else if (layer == 2) {
                 input-altgr.focus();
-            } else if (layer == 3) {
-                input-shift-altgr.focus();
             } else {
-                input-normal.focus();
+                input-shift-altgr.focus();
             }
         }
+    }
+
+    changed focus-layer-nonce => {
+        root.focus-layer-input(root.focus-layer-request);
     }
 
     background: AppTheme.bg-card;
@@ -113,7 +119,8 @@ export component EditorSidebar inherits Rectangle {
                 }
             }
 
-            if root.selected-key-code != "" : VerticalLayout {
+            VerticalLayout {
+                visible: root.selected-key-code != "";
                 spacing: 12px;
 
                 HorizontalLayout {

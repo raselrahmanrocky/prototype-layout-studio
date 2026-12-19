@@ -926,12 +926,10 @@ fn extract_regex_key_chars(pattern: &str) -> BTreeSet<char> {
             if !matches!(
                 next,
                 'd' | 'D' | 'w' | 'W' | 's' | 'S' | 'b' | 'B' | 'n' | 'r' | 't' | 'f' | 'v' | '0' | 'p' | 'P'
-            ) {
-                if compact_char_to_stroke_token(next) != next.to_string()
-                    || next.is_ascii_alphanumeric()
-                {
-                    out.insert(next);
-                }
+            ) && (compact_char_to_stroke_token(next) != next.to_string()
+                || next.is_ascii_alphanumeric())
+            {
+                out.insert(next);
             }
             continue;
         }
@@ -1027,11 +1025,17 @@ mod tests {
 
     #[test]
     fn test_all_presets_roundtrip_and_validate() {
+        use crate::schema::LayoutEngineKind;
+
         let presets = list_presets();
-        assert_eq!(presets.len(), 6);
+        assert_eq!(presets.len(), 9);
         for info in presets {
             let doc = load_preset(info.id).expect("preset should load");
-            assert_eq!(doc.schema_version, 1);
+            let expected_schema = match info.engine {
+                LayoutEngineKind::Fixed => 1,
+                LayoutEngineKind::Phonetic => 2,
+            };
+            assert_eq!(doc.schema_version, expected_schema);
             assert!(
                 !has_blocking_errors(&doc),
                 "preset {} had blocking errors",
