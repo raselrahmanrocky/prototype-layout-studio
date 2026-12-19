@@ -1,10 +1,10 @@
 mod win32_titlebar;
 
 use layout_core::{
-    all_rows, apply_tester, find_chained, find_duplicate_patterns, find_key, find_redundant,
-    has_backslash_group_ref, keys::key_code_from_char, list_presets, load_preset,
-    parse_any_layout_json, pattern_compile_error, sort_by_length, sort_chains, swap_keys_values,
-    validate_document, KeyLayer, KeySequence, LayoutDocument, LayoutEngineKind,
+    all_rows, apply_tester, ensure_global_presets_dir, find_chained, find_duplicate_patterns,
+    find_key, find_redundant, has_backslash_group_ref, keys::key_code_from_char, list_presets,
+    load_preset, parse_any_layout_json, pattern_compile_error, sort_by_length, sort_chains,
+    swap_keys_values, validate_document, KeyLayer, KeySequence, LayoutDocument, LayoutEngineKind,
     LengthColumn, PhoneticEngine, PhoneticRule, PhoneticSession, SimulatorEngine,
     ValidationSeverity,
 };
@@ -613,12 +613,16 @@ fn sync_all_ui(window: &MainWindow, state: &AppState) {
 }
 
 fn main() -> Result<(), slint::PlatformError> {
+    match ensure_global_presets_dir() {
+        Ok(dir) => eprintln!("Preset folder: {}", dir.display()),
+        Err(err) => eprintln!("{err}"),
+    }
     let window = MainWindow::new()?;
     let state = Rc::new(RefCell::new(AppState::new()));
 
     let preset_names: Vec<SharedString> = list_presets()
         .into_iter()
-        .map(|p| SharedString::from(p.name))
+        .map(|p| SharedString::from(p.name.as_str()))
         .collect();
     window.set_preset_names(ModelRc::new(VecModel::from(preset_names)));
     sync_all_ui(&window, &state.borrow());
@@ -634,7 +638,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let st = state.clone();
         window.on_preset_selected(move |name| {
             if let Some(preset) = list_presets().into_iter().find(|p| p.name == name.as_str()) {
-                if let Ok(doc) = load_preset(preset.id) {
+                if let Ok(doc) = load_preset(&preset.id) {
                     let mut s = st.borrow_mut();
                     s.doc = doc;
                     s.engine = rebuild_engine_for_doc(&s.doc);

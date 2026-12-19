@@ -15,7 +15,9 @@ pub use phonetic::{
     has_group_ref, is_regex_like, pattern_compile_error, sort_by_length, sort_chains,
     swap_keys_values, LengthColumn, PhoneticEngine, PhoneticSession, TesterStep,
 };
-pub use presets::{list_presets, load_preset, PresetInfo};
+pub use presets::{
+    ensure_global_presets_dir, global_presets_dir, list_presets, load_preset, PresetInfo,
+};
 pub use schema::{
     KeyLayer, KeyMapping, KeySequence, LayoutBehaviors, LayoutDocument, LayoutEngineKind,
     LayoutMeta, PhoneticConfig, PhoneticRule, TriggerKeys,

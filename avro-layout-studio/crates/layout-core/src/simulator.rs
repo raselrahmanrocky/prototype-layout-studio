@@ -1028,9 +1028,25 @@ mod tests {
         use crate::schema::LayoutEngineKind;
 
         let presets = list_presets();
-        assert_eq!(presets.len(), 9);
+        assert!(presets.len() >= 9);
+        for builtin in [
+            "jatiya",
+            "probhat",
+            "unibijoy",
+            "avro-easy",
+            "borno",
+            "munir-optima",
+            "avro-phonetic-kontho",
+            "avro-phonetic-demo",
+            "avro-phonetic-official",
+        ] {
+            assert!(
+                presets.iter().any(|preset| preset.id == builtin),
+                "missing bundled preset {builtin}"
+            );
+        }
         for info in presets {
-            let doc = load_preset(info.id).expect("preset should load");
+            let doc = load_preset(&info.id).expect("preset should load");
             let expected_schema = match info.engine {
                 LayoutEngineKind::Fixed => 1,
                 LayoutEngineKind::Phonetic => 2,
