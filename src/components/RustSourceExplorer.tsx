@@ -1,11 +1,20 @@
 import React, { useMemo, useState } from 'react';
 import { Copy, Check, Download, FileCode2 } from 'lucide-react';
 
-const rawModules = import.meta.glob('/avro-layout-studio/**/*', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>;
+// Only eager-load source/text files; exclude Cargo build artifacts in `target`
+// (huge, binary, and rewritten on every build) or Vite will run out of memory.
+const rawModules = import.meta.glob(
+  [
+    '/avro-layout-studio/**/*.{rs,slint,toml,json,md,txt,lock}',
+    '!/avro-layout-studio/target/**',
+    '!/avro-layout-studio/**/target/**',
+  ],
+  {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  },
+) as Record<string, string>;
 
 export const RustSourceExplorer: React.FC = () => {
   const files = useMemo(() => {

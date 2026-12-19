@@ -4,5 +4,11 @@ dist/
 coverage/
 .DS_Store
 *.log
+.vite/
+*.tsbuildinfo
+
+# Rust build artifacts (huge binaries, regenerated on every cargo build)
+target/
+
 .env*
 !.env.example
