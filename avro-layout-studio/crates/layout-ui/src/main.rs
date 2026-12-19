@@ -223,25 +223,6 @@ fn find_hasanta_key_code(doc: &LayoutDocument) -> Option<String> {
             return Some(code.clone());
         }
     }
-    for (code, m) in &doc.keymap {
-        if m.normal.contains(HASANTA)
-            || m.shift.contains(HASANTA)
-            || m.altgr.contains(HASANTA)
-            || m.shift_altgr.contains(HASANTA)
-        {
-            return Some(code.clone());
-        }
-    }
-    if !doc.trigger_keys.hasanta.is_empty() {
-        let cleaned = doc
-            .trigger_keys
-            .hasanta
-            .trim_start_matches("Shift+")
-            .trim_start_matches("AltGr+");
-        if !cleaned.is_empty() {
-            return Some(cleaned.to_string());
-        }
-    }
     None
 }
 

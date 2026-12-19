@@ -35,21 +35,6 @@ function findHasantaKeyCode(doc: LayoutDocument): string | null {
       return code;
     }
   }
-  for (const code of allCodes) {
-    const m = doc.keymap[code];
-    if (!m) continue;
-    if (
-      m.normal.includes(HASANTA) ||
-      m.shift.includes(HASANTA) ||
-      m.altgr.includes(HASANTA) ||
-      m.shift_altgr.includes(HASANTA)
-    ) {
-      return code;
-    }
-  }
-  if (doc.trigger_keys.hasanta) {
-    return doc.trigger_keys.hasanta.replace(/^Shift\+|^AltGr\+/, '');
-  }
   return null;
 }
 
