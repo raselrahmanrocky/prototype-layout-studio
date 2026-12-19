@@ -140,7 +140,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
           </div>
 
           <div ref={inputsContainerRef} className="space-y-2">
-            {KEY_LAYERS.map((layer) => {
+            {KEY_LAYERS.map((layer, idx) => {
               const val = currentMapping ? currentMapping[layer.id] ?? '' : '';
               const isFocused = activeInputLayer === layer.id;
               return (
@@ -180,6 +180,15 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
                         onBlur={() =>
                           setActiveInputLayer((prev) => (prev === layer.id ? null : prev))
                         }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Tab') {
+                            e.preventDefault();
+                            const step = e.shiftKey ? -1 : 1;
+                            const nextIdx = (idx + step + KEY_LAYERS.length) % KEY_LAYERS.length;
+                            const nextLayer = KEY_LAYERS[nextIdx].id;
+                            inputRefs.current[nextLayer]?.focus();
+                          }
+                        }}
                         onChange={(e) => onUpdateKeyLayer(selectedKey, layer.id, e.target.value)}
                         placeholder="Empty"
                         className={`font-bengali h-10 min-w-0 flex-1 rounded-lg border px-3 text-lg leading-normal outline-none transition-colors ${
@@ -190,6 +199,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
                       />
                       <button
                         type="button"
+                        tabIndex={-1}
                         title={`Clear ${layer.label}`}
                         aria-label={`Clear ${layer.label}`}
                         onClick={() => onUpdateKeyLayer(selectedKey, layer.id, '')}

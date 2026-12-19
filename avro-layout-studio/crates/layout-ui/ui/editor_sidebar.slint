@@ -33,6 +33,34 @@ component HelperGlyphButton inherits Rectangle {
     }
 }
 
+component ClearLayerButton inherits Rectangle {
+    callback clicked();
+
+    width: 38px;
+    height: 38px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: touch.has-hover ? AppTheme.danger : AppTheme.border-control;
+    background: touch.has-hover ? AppTheme.bg-hover : AppTheme.bg-subtle;
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    Text {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        text: "✕";
+        font-size: 13px;
+        color: touch.has-hover ? AppTheme.danger : AppTheme.text-secondary;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
 export component EditorSidebar inherits Rectangle {
     in property <string> selected-key-code: "";
     in property <string> selected-key-label: "";
@@ -146,9 +174,7 @@ export component EditorSidebar inherits Rectangle {
                                 }
                             }
                         }
-                        if !root.read-only : Button {
-                            text: "✕";
-                            width: 38px;
+                        if !root.read-only : ClearLayerButton {
                             clicked => { root.layer-normal = ""; root.update-key-layer(0, ""); }
                         }
                     }
@@ -170,9 +196,7 @@ export component EditorSidebar inherits Rectangle {
                                 }
                             }
                         }
-                        if !root.read-only : Button {
-                            text: "✕";
-                            width: 38px;
+                        if !root.read-only : ClearLayerButton {
                             clicked => { root.layer-shift = ""; root.update-key-layer(1, ""); }
                         }
                     }
@@ -199,9 +223,7 @@ export component EditorSidebar inherits Rectangle {
                                 }
                             }
                         }
-                        if !root.read-only : Button {
-                            text: "✕";
-                            width: 38px;
+                        if !root.read-only : ClearLayerButton {
                             clicked => { root.layer-altgr = ""; root.update-key-layer(2, ""); }
                         }
                     }
@@ -228,9 +250,7 @@ export component EditorSidebar inherits Rectangle {
                                 }
                             }
                         }
-                        if !root.read-only : Button {
-                            text: "✕";
-                            width: 38px;
+                        if !root.read-only : ClearLayerButton {
                             clicked => { root.layer-shift-altgr = ""; root.update-key-layer(3, ""); }
                         }
                     }
