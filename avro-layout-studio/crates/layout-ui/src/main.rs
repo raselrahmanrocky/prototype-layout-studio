@@ -2,7 +2,7 @@ mod win32_titlebar;
 
 use layout_core::{
     all_rows, find_key, keys::key_code_from_char, list_presets, load_preset,
-    parse_any_layout_json, to_openbangla_json, validate_document, KeyLayer, KeyMapping,
+    parse_any_layout_json, validate_document, KeyLayer, KeyMapping,
     KeySequence, LayoutDocument, SimulatorEngine, ValidationSeverity,
 };
 use slint::{ModelRc, SharedString, VecModel};
@@ -500,7 +500,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let st = state.clone();
         window.on_open_layout(move || {
             if let Some(path) = rfd::FileDialog::new()
-                .add_filter("Avro JSON Layout", &["json"])
+                .add_filter("Avro Layout", &["avrolayout", "json", "bornolayout"])
                 .pick_file()
             {
                 if let Ok(content) = std::fs::read_to_string(path) {
@@ -544,11 +544,11 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
 
-    // Export OpenBangla v2 JSON File
+    // Export .avrolayout File
     {
         let w = window.as_weak();
         let st = state.clone();
-        window.on_export_obk_layout(move || {
+        window.on_export_avro_layout(move || {
             let s = st.borrow();
             if layout_core::validator::has_blocking_errors(&s.doc) {
                 if let Some(win) = w.upgrade() {
@@ -556,12 +556,33 @@ fn main() -> Result<(), slint::PlatformError> {
                 }
                 return;
             }
+            let raw_name = if s.doc.meta.name.trim().is_empty() {
+                s.doc.meta.id.as_str()
+            } else {
+                s.doc.meta.name.as_str()
+            };
+            let slug: String = raw_name
+                .trim()
+                .to_lowercase()
+                .chars()
+                .map(|c| {
+                    if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                        c
+                    } else if c.is_whitespace() {
+                        '_'
+                    } else {
+                        '\0'
+                    }
+                })
+                .filter(|&c| c != '\0')
+                .collect();
+            let file_stem = if slug.is_empty() { "layout" } else { slug.as_str() };
             if let Some(path) = rfd::FileDialog::new()
-                .add_filter("OpenBangla JSON Layout", &["json"])
-                .set_file_name(format!("{}-openbangla.json", s.doc.meta.id))
+                .add_filter("Avro Layout", &["avrolayout"])
+                .set_file_name(format!("{file_stem}.avrolayout"))
                 .save_file()
             {
-                if let Ok(json) = to_openbangla_json(&s.doc) {
+                if let Ok(json) = s.doc.to_json_pretty() {
                     let _ = std::fs::write(path, json);
                 }
             }

@@ -76,7 +76,7 @@ export component MainWindow inherits Window {
     callback preset-selected(string);
     callback open-layout();
     callback save-layout();
-    callback export-obk-layout();
+    callback export-avro-layout();
     callback set-layer(int);
     callback cycle-layer();
     callback toggle-altgr();
@@ -192,7 +192,7 @@ export component MainWindow inherits Window {
                         }
                         Button { text: "Open"; clicked => { root.open-layout(); } }
                         Button { text: "Save"; primary: true; clicked => { root.save-layout(); } }
-                        Button { text: "Export OBK"; clicked => { root.export-obk-layout(); } }
+                        Button { text: "Export"; clicked => { root.export-avro-layout(); } }
                     }
 
                     HorizontalLayout {
