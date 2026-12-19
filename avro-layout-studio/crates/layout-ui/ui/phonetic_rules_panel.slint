@@ -158,6 +158,7 @@ export component PhoneticRulesPanel inherits Rectangle {
                                 text: rule.pattern;
                                 read-only: root.read-only;
                                 placeholder-text: "regex";
+                                font-family: "Kalpurush";
                                 edited(v) => {
                                     root.update-rule(rule.index, v, rule.replacement, rule.comment, rule.enabled);
                                 }
@@ -167,6 +168,7 @@ export component PhoneticRulesPanel inherits Rectangle {
                                 text: rule.replacement;
                                 read-only: root.read-only;
                                 placeholder-text: "output";
+                                font-family: "Kalpurush";
                                 edited(v) => {
                                     root.update-rule(rule.index, rule.pattern, v, rule.comment, rule.enabled);
                                 }
@@ -176,6 +178,7 @@ export component PhoneticRulesPanel inherits Rectangle {
                                 text: rule.comment;
                                 read-only: root.read-only;
                                 placeholder-text: "note";
+                                font-family: "Kalpurush";
                                 edited(v) => {
                                     root.update-rule(rule.index, rule.pattern, rule.replacement, v, rule.enabled);
                                 }

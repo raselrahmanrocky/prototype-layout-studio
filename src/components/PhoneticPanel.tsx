@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, ChevronDown, ChevronUp } from 'lucide-react';
 import {
   applyTester,
+  buildPhoneticTokenDisplay,
   PhoneticEngine,
   sortByLength,
   sortChains,
@@ -48,6 +49,8 @@ export const PhoneticPanel: React.FC<PhoneticPanelProps> = ({
   }, [doc.phonetic.blocked_keys]);
 
   const { rules, single_pass } = doc.phonetic;
+
+  const tokenDisplay = useMemo(() => buildPhoneticTokenDisplay(rules), [rules]);
 
   const testerResult = useMemo(() => {
     if (!testerInput) return { output: '', steps: [] };
@@ -294,7 +297,10 @@ export const PhoneticPanel: React.FC<PhoneticPanelProps> = ({
                   <div key={`${s.index}-${s.after}`} className="flex items-baseline gap-2">
                     <span className="w-7 shrink-0 text-right text-slate-400">#{s.index + 1}</span>
                     <span className="font-bengali truncate">
-                      {s.before} → <span className="text-slate-900 dark:text-neutral-100">{s.after}</span>
+                      {tokenDisplay.encode(s.before)} →{' '}
+                      <span className="text-slate-900 dark:text-neutral-100">
+                        {tokenDisplay.encode(s.after)}
+                      </span>
                     </span>
                   </div>
                 ))}

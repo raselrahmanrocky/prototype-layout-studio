@@ -19,6 +19,6 @@
 }
 
 .font-mono-tabular {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, "Kalpurush", "Noto Sans Bengali", monospace;
   font-variant-numeric: tabular-nums;
 }

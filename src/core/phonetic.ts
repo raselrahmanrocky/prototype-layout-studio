@@ -912,6 +912,171 @@ export function swapKeysValues(rules: PhoneticRule[]): PhoneticRule[] {
   }));
 }
 
+export interface PhoneticTokenDisplay {
+  encode: (text: string) => string;
+  decode: (text: string) => string;
+}
+
+const isPrivateUseChar = (ch: string): boolean => {
+  const cp = ch.codePointAt(0) ?? 0;
+  return cp >= 0xe000 && cp <= 0xf8ff;
+};
+
+const singlePrivateUseChar = (text: string): string | null => {
+  const chars = Array.from(text);
+  return chars.length === 1 && isPrivateUseChar(chars[0]) ? chars[0] : null;
+};
+
+const tokenHexLabel = (ch: string): string =>
+  `U+${(ch.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`;
+
+export function buildPhoneticTokenDisplay(rules: PhoneticRule[]): PhoneticTokenDisplay {
+  let delimiterOpen: string | null = null;
+  let delimiterClose: string | null = null;
+
+  for (const rule of rules) {
+    const chars = Array.from(rule.replacement);
+    if (
+      chars.length === 4 &&
+      isPrivateUseChar(chars[0]) &&
+      chars[1] === '$' &&
+      chars[2] === '1' &&
+      isPrivateUseChar(chars[3])
+    ) {
+      delimiterOpen = chars[0];
+      delimiterClose = chars[3];
+      break;
+    }
+  }
+
+  const rawLabels = new Map<string, string>();
+  const wrapperBodies = new Set<string>(['$1']);
+
+  for (const rule of rules) {
+    const literalMatch = rule.comment.match(/^map literal '(.+)' to token$/);
+    if (literalMatch) {
+      const token = singlePrivateUseChar(rule.replacement);
+      if (token) rawLabels.set(token, literalMatch[1]);
+    }
+
+    const contextMatch = rule.comment.match(/^context '(.+)'$/);
+    if (contextMatch) {
+      const token = singlePrivateUseChar(rule.replacement);
+      if (token) rawLabels.set(token, `ctx:${contextMatch[1]}`);
+    }
+
+    const cleanupMatch = rule.comment.match(/^cleanup (.+) marker$/);
+    if (cleanupMatch) {
+      const token = singlePrivateUseChar(rule.pattern);
+      if (token) rawLabels.set(token, cleanupMatch[1].replace(/\s+/g, '-'));
+    }
+
+    const restoreMatch = rule.comment.match(/^restore literal (.+)$/);
+    if (restoreMatch) {
+      const token = singlePrivateUseChar(rule.pattern);
+      if (token) rawLabels.set(token, `literal-${restoreMatch[1]}`);
+    }
+
+    if (delimiterOpen && delimiterClose) {
+      const chars = Array.from(rule.pattern);
+      if (
+        chars.length >= 3 &&
+        chars[0] === delimiterOpen &&
+        chars[chars.length - 1] === delimiterClose
+      ) {
+        wrapperBodies.add(chars.slice(1, -1).join(''));
+      }
+    }
+  }
+
+  const labelCounts = new Map<string, number>();
+  for (const label of rawLabels.values()) {
+    labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
+  }
+
+  const tokenLabels = new Map<string, string>();
+  const reverseLabels = new Map<string, string>();
+  const addLabel = (ch: string, label: string) => {
+    const safeLabel = /[<>]/.test(label) ? tokenHexLabel(ch) : label;
+    tokenLabels.set(ch, safeLabel);
+    reverseLabels.set(safeLabel, ch);
+  };
+
+  for (const [ch, label] of rawLabels) {
+    const unique = labelCounts.get(label) === 1 ? label : `${label}#${tokenHexLabel(ch).slice(2)}`;
+    addLabel(ch, unique);
+  }
+
+  for (const rule of rules) {
+    for (const field of [rule.pattern, rule.replacement]) {
+      for (const ch of field) {
+        if (!isPrivateUseChar(ch) || tokenLabels.has(ch)) continue;
+        if (ch === delimiterOpen || ch === delimiterClose) continue;
+        addLabel(ch, tokenHexLabel(ch));
+      }
+    }
+  }
+
+  const encode = (text: string): string => {
+    let out = '';
+    for (const ch of text) {
+      if (ch === delimiterOpen) {
+        out += '{';
+      } else if (ch === delimiterClose) {
+        out += '}';
+      } else if (tokenLabels.has(ch)) {
+        out += `<${tokenLabels.get(ch)}>`;
+      } else if (isPrivateUseChar(ch)) {
+        out += `<${tokenHexLabel(ch)}>`;
+      } else {
+        out += ch;
+      }
+    }
+    return out;
+  };
+
+  const decode = (text: string): string => {
+    let out = '';
+    let i = 0;
+    while (i < text.length) {
+      const ch = text[i];
+      if (ch === '<' || ch === '{') {
+        const close = ch === '<' ? '>' : '}';
+        const end = text.indexOf(close, i + 1);
+        if (end > i + 1) {
+          const inner = text.slice(i + 1, end);
+          if (ch === '<') {
+            const token = reverseLabels.get(inner);
+            const hexMatch = inner.match(/^U\+([0-9A-Fa-f]{4})$/);
+            if (token) {
+              out += token;
+              i = end + 1;
+              continue;
+            }
+            if (hexMatch) {
+              const cp = Number.parseInt(hexMatch[1], 16);
+              if (cp >= 0xe000 && cp <= 0xf8ff) {
+                out += String.fromCodePoint(cp);
+                i = end + 1;
+                continue;
+              }
+            }
+          } else if (wrapperBodies.has(inner) && delimiterOpen && delimiterClose) {
+            out += delimiterOpen + inner + delimiterClose;
+            i = end + 1;
+            continue;
+          }
+        }
+      }
+      out += ch;
+      i += 1;
+    }
+    return out;
+  };
+
+  return { encode, decode };
+}
+
 export function applyTester(rules: PhoneticRule[], text: string): TesterStep[] {
   let current = text;
   const steps: TesterStep[] = [];

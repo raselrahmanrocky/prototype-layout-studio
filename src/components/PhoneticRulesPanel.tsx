@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { AlertTriangle, ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import {
+  buildPhoneticTokenDisplay,
   findChained,
   findDuplicatePatterns,
   findRedundant,
@@ -62,6 +63,7 @@ export const PhoneticRulesPanel: React.FC<PhoneticRulesPanelProps> = ({
   }, [rules, single_pass]);
 
   const warningCount = diagnostics.filter((d) => d.warning && d.warning !== 'disabled').length;
+  const tokenDisplay = useMemo(() => buildPhoneticTokenDisplay(rules), [rules]);
 
   const handleAddRule = () => {
     if (readOnly) return;
@@ -169,10 +171,14 @@ export const PhoneticRulesPanel: React.FC<PhoneticRulesPanelProps> = ({
                           <input
                             type="text"
                             readOnly={readOnly}
-                            value={rule.pattern}
+                            value={tokenDisplay.encode(rule.pattern)}
                             placeholder="regex"
                             aria-label={`Rule ${idx + 1} pattern`}
-                            onChange={(e) => handleUpdateRule(idx, { pattern: e.target.value })}
+                            onChange={(e) =>
+                              handleUpdateRule(idx, {
+                                pattern: tokenDisplay.decode(e.target.value),
+                              })
+                            }
                             className={`font-mono-tabular w-full min-w-[90px] rounded border px-2 py-1 text-xs outline-none focus:border-sky-600 read-only:bg-slate-50 dark:bg-neutral-950 dark:read-only:bg-neutral-900 ${
                               diag.isError
                                 ? 'border-red-400 text-red-700 dark:border-red-700 dark:text-red-300'
@@ -184,11 +190,13 @@ export const PhoneticRulesPanel: React.FC<PhoneticRulesPanelProps> = ({
                           <input
                             type="text"
                             readOnly={readOnly}
-                            value={rule.replacement}
+                            value={tokenDisplay.encode(rule.replacement)}
                             placeholder="output"
                             aria-label={`Rule ${idx + 1} replacement`}
                             onChange={(e) =>
-                              handleUpdateRule(idx, { replacement: e.target.value })
+                              handleUpdateRule(idx, {
+                                replacement: tokenDisplay.decode(e.target.value),
+                              })
                             }
                             className="font-bengali w-full min-w-[80px] rounded border border-slate-200 px-2 py-1 text-xs text-slate-900 outline-none focus:border-sky-600 read-only:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:read-only:bg-neutral-900"
                           />

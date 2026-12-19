@@ -27,11 +27,9 @@ const PRESET_AVRO_EASY: &str = include_str!("../../../assets/presets/avro_easy.j
 const PRESET_BORNO: &str = include_str!("../../../assets/presets/borno.json");
 const PRESET_MUNIR_OPTIMA: &str = include_str!("../../../assets/presets/munir_optima.json");
 const PRESET_AVRO_PHONETIC_KONTHO: &str =
-    include_str!("../../../assets/presets/avro_phonetic_kontho.json");
-const PRESET_AVRO_PHONETIC_DEMO: &str =
-    include_str!("../../../assets/presets/avro_phonetic_demo.json");
+    include_str!("../../../assets/presets/Avro Phonetic (Kontho).json");
 const PRESET_AVRO_PHONETIC_OFFICIAL: &str =
-    include_str!("../../../assets/presets/avro_phonetic_official.json");
+    include_str!("../../../assets/presets/Avro Phonetic (avro-rust).json");
 
 const BUNDLED_PRESETS: &[BundledPreset] = &[
     BundledPreset {
@@ -45,12 +43,6 @@ const BUNDLED_PRESETS: &[BundledPreset] = &[
         name: "Avro Phonetic (Kontho)",
         engine: LayoutEngineKind::Phonetic,
         raw_json: PRESET_AVRO_PHONETIC_KONTHO,
-    },
-    BundledPreset {
-        id: "avro-phonetic-demo",
-        name: "Avro Phonetic Demo",
-        engine: LayoutEngineKind::Phonetic,
-        raw_json: PRESET_AVRO_PHONETIC_DEMO,
     },
     BundledPreset {
         id: "avro-phonetic-official",
@@ -339,29 +331,6 @@ mod tests {
     use crate::validator::has_blocking_errors;
 
     #[test]
-    fn phonetic_demo_preset_loads_validates_and_translates() {
-        let doc = load_preset("avro-phonetic-demo").expect("load demo preset");
-        assert_eq!(doc.engine, LayoutEngineKind::Phonetic);
-        assert!(!has_blocking_errors(&doc));
-
-        let round_trip =
-            LayoutDocument::from_json_str(&doc.to_json_pretty().expect("json")).expect("reparse");
-        assert_eq!(round_trip.phonetic.rules, doc.phonetic.rules);
-
-        let mut session = PhoneticSession::new(&doc.phonetic);
-        for k in ["a", "m", "a", "r"] {
-            session.key_text(k);
-        }
-        assert_eq!(session.text(), "আমার");
-
-        session.clear();
-        for k in ["p", "r", "i"] {
-            session.key_text(k);
-        }
-        assert_eq!(session.text(), "প্রি");
-    }
-
-    #[test]
     fn phonetic_official_preset_loads_validates_and_translates() {
         let doc = load_preset("avro-phonetic-official").expect("load official preset");
         assert_eq!(doc.engine, LayoutEngineKind::Phonetic);
@@ -480,13 +449,13 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).expect("create temp preset dir");
 
-        let custom_json = PRESET_AVRO_PHONETIC_DEMO
+        let custom_json = PRESET_AVRO_PHONETIC_OFFICIAL
             .replace(
-                "\"id\": \"avro-phonetic-demo\"",
+                "\"id\": \"avro-phonetic-official\"",
                 "\"id\": \"avro-phonetic-folder-test\"",
             )
             .replace(
-                "\"name\": \"Avro Phonetic Demo\"",
+                "\"name\": \"Avro Phonetic (Official)\"",
                 "\"name\": \"Folder Test Phonetic\"",
             );
         fs::write(dir.join("folder_test.json"), custom_json).expect("write valid preset");
@@ -503,7 +472,7 @@ mod tests {
         assert_eq!(
             presets
                 .iter()
-                .filter(|preset| preset.id == "avro-phonetic-demo")
+                .filter(|preset| preset.id == "avro-phonetic-official")
                 .count(),
             1
         );

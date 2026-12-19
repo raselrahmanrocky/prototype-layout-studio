@@ -10,7 +10,7 @@ use layout_core::{
 };
 use slint::{Model, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 slint::include_modules!();
@@ -318,11 +318,229 @@ fn build_row_model(state: &AppState, row_idx: usize) -> ModelRc<KeycapData> {
     ModelRc::new(VecModel::from(items))
 }
 
+fn is_private_use_char(ch: char) -> bool {
+    ('\u{E000}'..='\u{F8FF}').contains(&ch)
+}
+
+fn token_hex_label(ch: char) -> String {
+    format!("U+{:04X}", ch as u32)
+}
+
+fn single_private_use_char(text: &str) -> Option<char> {
+    let mut chars = text.chars();
+    match (chars.next(), chars.next()) {
+        (Some(ch), None) if is_private_use_char(ch) => Some(ch),
+        _ => None,
+    }
+}
+
+struct PhoneticTokenDisplay {
+    token_labels: HashMap<char, String>,
+    reverse_labels: HashMap<String, char>,
+    delimiter_open: Option<char>,
+    delimiter_close: Option<char>,
+    wrapper_bodies: HashSet<String>,
+}
+
+impl PhoneticTokenDisplay {
+    fn from_rules(rules: &[PhoneticRule]) -> Self {
+        let mut delimiter_open = None;
+        let mut delimiter_close = None;
+        for rule in rules {
+            let chars: Vec<char> = rule.replacement.chars().collect();
+            if chars.len() == 4
+                && is_private_use_char(chars[0])
+                && chars[1] == '$'
+                && chars[2] == '1'
+                && is_private_use_char(chars[3])
+            {
+                delimiter_open = Some(chars[0]);
+                delimiter_close = Some(chars[3]);
+                break;
+            }
+        }
+
+        let mut raw_labels: HashMap<char, String> = HashMap::new();
+        let mut wrapper_bodies: HashSet<String> = HashSet::new();
+        wrapper_bodies.insert("$1".to_string());
+
+        for rule in rules {
+            if let Some(literal) = rule
+                .comment
+                .strip_prefix("map literal '")
+                .and_then(|s| s.strip_suffix("' to token"))
+            {
+                if let Some(token) = single_private_use_char(&rule.replacement) {
+                    raw_labels.insert(token, literal.to_string());
+                }
+            }
+            if let Some(context) = rule
+                .comment
+                .strip_prefix("context '")
+                .and_then(|s| s.strip_suffix('\''))
+            {
+                if let Some(token) = single_private_use_char(&rule.replacement) {
+                    raw_labels.insert(token, format!("ctx:{context}"));
+                }
+            }
+            if let Some(marker) = rule
+                .comment
+                .strip_prefix("cleanup ")
+                .and_then(|s| s.strip_suffix(" marker"))
+            {
+                if let Some(token) = single_private_use_char(&rule.pattern) {
+                    raw_labels.insert(token, marker.replace(' ', "-"));
+                }
+            }
+            if let Some(literal) = rule.comment.strip_prefix("restore literal ") {
+                if let Some(token) = single_private_use_char(&rule.pattern) {
+                    raw_labels.insert(token, format!("literal-{literal}"));
+                }
+            }
+            if let (Some(open), Some(close)) = (delimiter_open, delimiter_close) {
+                let chars: Vec<char> = rule.pattern.chars().collect();
+                if chars.len() >= 3 && chars[0] == open && chars[chars.len() - 1] == close {
+                    let body: String = chars[1..chars.len() - 1].iter().collect();
+                    if !body.is_empty() {
+                        wrapper_bodies.insert(body);
+                    }
+                }
+            }
+        }
+
+        let mut label_counts: HashMap<String, usize> = HashMap::new();
+        for label in raw_labels.values() {
+            *label_counts.entry(label.clone()).or_insert(0) += 1;
+        }
+
+        let mut token_labels: HashMap<char, String> = HashMap::new();
+        let mut reverse_labels: HashMap<String, char> = HashMap::new();
+
+        fn insert_label(
+            ch: char,
+            label: String,
+            token_labels: &mut HashMap<char, String>,
+            reverse_labels: &mut HashMap<String, char>,
+        ) {
+            let safe_label = if label.contains('<') || label.contains('>') {
+                token_hex_label(ch)
+            } else {
+                label
+            };
+            reverse_labels.insert(safe_label.clone(), ch);
+            token_labels.insert(ch, safe_label);
+        }
+
+        for (ch, label) in &raw_labels {
+            let unique = if label_counts.get(label) == Some(&1) {
+                label.clone()
+            } else {
+                format!("{label}#{:04X}", *ch as u32)
+            };
+            insert_label(*ch, unique, &mut token_labels, &mut reverse_labels);
+        }
+        for rule in rules {
+            for field in [&rule.pattern, &rule.replacement] {
+                for ch in field.chars() {
+                    if !is_private_use_char(ch)
+                        || token_labels.contains_key(&ch)
+                        || Some(ch) == delimiter_open
+                        || Some(ch) == delimiter_close
+                    {
+                        continue;
+                    }
+                    insert_label(ch, token_hex_label(ch), &mut token_labels, &mut reverse_labels);
+                }
+            }
+        }
+
+        Self {
+            token_labels,
+            reverse_labels,
+            delimiter_open,
+            delimiter_close,
+            wrapper_bodies,
+        }
+    }
+
+    fn encode(&self, text: &str) -> String {
+        let mut out = String::new();
+        for ch in text.chars() {
+            if Some(ch) == self.delimiter_open {
+                out.push('{');
+            } else if Some(ch) == self.delimiter_close {
+                out.push('}');
+            } else if let Some(label) = self.token_labels.get(&ch) {
+                out.push('<');
+                out.push_str(label);
+                out.push('>');
+            } else if is_private_use_char(ch) {
+                out.push('<');
+                out.push_str(&token_hex_label(ch));
+                out.push('>');
+            } else {
+                out.push(ch);
+            }
+        }
+        out
+    }
+
+    fn decode(&self, text: &str) -> String {
+        let chars: Vec<char> = text.chars().collect();
+        let mut out = String::new();
+        let mut i = 0;
+        while i < chars.len() {
+            let ch = chars[i];
+            if ch == '<' || ch == '{' {
+                let close = if ch == '<' { '>' } else { '}' };
+                if let Some(offset) = chars[i + 1..].iter().position(|&c| c == close) {
+                    let end = i + 1 + offset;
+                    if end > i + 1 {
+                        let inner: String = chars[i + 1..end].iter().collect();
+                        if ch == '<' {
+                            if let Some(token) = self.reverse_labels.get(&inner) {
+                                out.push(*token);
+                                i = end + 1;
+                                continue;
+                            }
+                            if let Some(token) = inner
+                                .strip_prefix("U+")
+                                .filter(|hex| hex.len() == 4)
+                                .and_then(|hex| u32::from_str_radix(hex, 16).ok())
+                                .and_then(char::from_u32)
+                                .filter(|ch| is_private_use_char(*ch))
+                            {
+                                out.push(token);
+                                i = end + 1;
+                                continue;
+                            }
+                        } else if self.wrapper_bodies.contains(&inner) {
+                            if let (Some(open), Some(close)) =
+                                (self.delimiter_open, self.delimiter_close)
+                            {
+                                out.push(open);
+                                out.push_str(&inner);
+                                out.push(close);
+                                i = end + 1;
+                                continue;
+                            }
+                        }
+                    }
+                }
+            }
+            out.push(ch);
+            i += 1;
+        }
+        out
+    }
+}
+
 fn build_phonetic_rule_items(
     doc: &LayoutDocument,
     issues: &[layout_core::ValidationIssue],
 ) -> Vec<PhoneticRuleItem> {
     let rules = &doc.phonetic.rules;
+    let tokens = PhoneticTokenDisplay::from_rules(rules);
     let chained: HashSet<usize> = find_chained(rules).into_iter().collect();
     let redundant: HashSet<usize> = find_redundant(rules).into_iter().collect();
     let duplicates: HashSet<usize> = find_duplicate_patterns(rules).into_iter().collect();
@@ -370,8 +588,8 @@ fn build_phonetic_rule_items(
             }
             PhoneticRuleItem {
                 index: idx as i32,
-                pattern: SharedString::from(r.pattern.as_str()),
-                replacement: SharedString::from(r.replacement.as_str()),
+                pattern: SharedString::from(tokens.encode(&r.pattern)),
+                replacement: SharedString::from(tokens.encode(&r.replacement)),
                 comment: SharedString::from(r.comment.as_str()),
                 enabled: r.enabled,
                 warning: SharedString::from(tags.join(" · ")),
@@ -410,9 +628,17 @@ fn update_tester_ui(window: &MainWindow, state: &AppState) {
     }
     let engine = PhoneticEngine::new(&state.doc.phonetic);
     let out = engine.translate(&input);
+    let tokens = PhoneticTokenDisplay::from_rules(&state.doc.phonetic.rules);
     let trace = apply_tester(&state.doc.phonetic.rules, &input)
         .into_iter()
-        .map(|s| format!("#{}: {} → {}", s.index + 1, s.before, s.after))
+        .map(|s| {
+            format!(
+                "#{}: {} → {}",
+                s.index + 1,
+                tokens.encode(&s.before),
+                tokens.encode(&s.after)
+            )
+        })
         .collect::<Vec<_>>()
         .join("\n");
     window.set_phonetic_tester_output(SharedString::from(out));
@@ -1205,9 +1431,13 @@ fn main() -> Result<(), slint::PlatformError> {
         let st = state.clone();
         window.on_update_phonetic_rule(move |idx, pat, rep, comment, enabled| {
             let mut s = st.borrow_mut();
+            let (raw_pattern, raw_replacement) = {
+                let tokens = PhoneticTokenDisplay::from_rules(&s.doc.phonetic.rules);
+                (tokens.decode(pat.as_str()), tokens.decode(rep.as_str()))
+            };
             if let Some(rule) = s.doc.phonetic.rules.get_mut(idx as usize) {
-                rule.pattern = pat.to_string();
-                rule.replacement = rep.to_string();
+                rule.pattern = raw_pattern;
+                rule.replacement = raw_replacement;
                 rule.comment = comment.to_string();
                 rule.enabled = enabled;
                 s.sync_phonetic_config();
@@ -1429,7 +1659,54 @@ fn main() -> Result<(), slint::PlatformError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_blocked_keys, parse_char_list};
+    use super::{parse_blocked_keys, parse_char_list, PhoneticTokenDisplay};
+    use layout_core::PhoneticRule;
+
+    fn rule(pattern: &str, replacement: &str, comment: &str) -> PhoneticRule {
+        PhoneticRule {
+            pattern: pattern.to_string(),
+            replacement: replacement.to_string(),
+            comment: comment.to_string(),
+            enabled: true,
+        }
+    }
+
+    #[test]
+    fn phonetic_token_display_round_trips_pua_tokens() {
+        let rules = vec![
+            rule("X", "\u{E000}$1\u{E001}", "tokenize"),
+            rule("x", "\u{E10F}", "map literal 'j' to token"),
+            rule("\u{E31C}", "ই", "emit context 'i'"),
+            rule("\u{E000}NgkSh\u{E001}", "ক্ষ", "tokenize"),
+            rule("a", "\u{E7FF}", "unknown"),
+        ];
+        let display = PhoneticTokenDisplay::from_rules(&rules);
+
+        let tokenized = display.encode(&rules[0].replacement);
+        assert_eq!(tokenized, "{$1}");
+        assert_eq!(display.decode(&tokenized), rules[0].replacement);
+
+        let literal = display.encode(&rules[1].replacement);
+        assert_eq!(literal, "<j>");
+        assert_eq!(display.decode(&literal), rules[1].replacement);
+
+        let context = display.encode(&rules[2].pattern);
+        assert_eq!(context, "<ctx:i>");
+        assert_eq!(display.decode(&context), rules[2].pattern);
+
+        let wrapped = display.encode(&rules[3].pattern);
+        assert_eq!(wrapped, "{NgkSh}");
+        assert_eq!(display.decode(&wrapped), rules[3].pattern);
+
+        let unknown = display.encode(&rules[4].replacement);
+        assert_eq!(unknown, "<U+E7FF>");
+        assert_eq!(display.decode(&unknown), rules[4].replacement);
+
+        for rule in &rules {
+            let encoded = display.encode(&rule.pattern);
+            assert!(!encoded.chars().any(|ch| ('\u{E000}'..='\u{F8FF}').contains(&ch)));
+        }
+    }
 
     #[test]
     fn phonetic_list_setting_parsers() {
