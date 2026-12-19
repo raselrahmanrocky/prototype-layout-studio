@@ -5,7 +5,7 @@
     "id": "avro-phonetic-kontho",
     "name": "Avro Phonetic (Kontho)",
     "version": "1.29",
-    "developer": "Mehdi Hasan (OmicronLab)  [Modified by Nabil]",
+    "developer": "Mehdi Hasan (OmicronLab)  [Modified by Nabil for Nms Kontho]",
     "comment": "Modified version of Avro Phonetic, developed by Mehdi Hasan Khan (Omicron Lab).\nRedesigned by Md Nabil Mostofa for Nms Kontho"
   },
   "behaviors": {
