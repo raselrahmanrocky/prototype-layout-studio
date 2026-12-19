@@ -37,6 +37,9 @@ export default function App() {
   const [focusedLayer, setFocusedLayer] = useState<KeyLayer>('normal');
   const [autoFocusRequest, setAutoFocusRequest] = useState(0);
   const [openSequencesSignal, setOpenSequencesSignal] = useState(0);
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window === 'undefined' ? true : window.matchMedia('(min-width: 1024px)').matches
+  );
   const [pressedKeys, setPressedKeys] = useState<Set<string>>(new Set());
 
   const [previewFocused, setPreviewFocused] = useState(false);
@@ -58,6 +61,14 @@ export default function App() {
   useEffect(() => {
     engineRef.current.updateDocument(doc);
   }, [doc]);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -578,8 +589,8 @@ export default function App() {
             </div>
 
             {/* Responsive Studio Body */}
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
-              <div className="min-w-0 flex-1 space-y-2.5">
+            {(() => {
+              const keyboardBlock = (
                 <KeyboardGrid
                   doc={doc}
                   activeLayer={activeLayer}
@@ -589,63 +600,63 @@ export default function App() {
                   onKeyClick={handleKeyClick}
                   onCycleLayer={handleCycleLayer}
                 />
+              );
 
-                {!editorMode && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-900">
-                    <span className="font-bengali text-sm font-medium text-slate-800 dark:text-neutral-100">
-                      {viewerInspector}
-                    </span>
-                    <span className="text-slate-500 dark:text-neutral-400">
-                      {doc.meta.name || 'Untitled'} · v{doc.meta.version || '1.0.0'}
-                    </span>
-                  </div>
-                )}
+              const viewerInspectorBlock = !editorMode ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-900">
+                  <span className="font-bengali text-sm font-medium text-slate-800 dark:text-neutral-100">
+                    {viewerInspector}
+                  </span>
+                  <span className="text-slate-500 dark:text-neutral-400">
+                    {doc.meta.name || 'Untitled'} · v{doc.meta.version || '1.0.0'}
+                  </span>
+                </div>
+              ) : null;
 
-                {editorMode && (
-                  <AdvancedTabsPanel
-                    doc={doc}
-                    issues={issues}
-                    openSequencesSignal={openSequencesSignal}
-                    onAddSequence={(seq) =>
-                      setDoc((prev) => ({ ...prev, sequences: [...prev.sequences, seq] }))
-                    }
-                    onUpdateSequence={(idx, patch) =>
-                      setDoc((prev) => ({
-                        ...prev,
-                        sequences: prev.sequences.map((s, i) =>
-                          i === idx ? { ...s, ...patch } : s
-                        ),
-                      }))
-                    }
-                    onDeleteSequence={(idx) =>
-                      setDoc((prev) => ({
-                        ...prev,
-                        sequences: prev.sequences.filter((_, i) => i !== idx),
-                      }))
-                    }
-                    onUpdateBehaviors={(patch) =>
-                      setDoc((prev) => ({
-                        ...prev,
-                        behaviors: { ...prev.behaviors, ...patch },
-                      }))
-                    }
-                    onUpdateTriggers={(patch) =>
-                      setDoc((prev) => ({
-                        ...prev,
-                        trigger_keys: { ...prev.trigger_keys, ...patch },
-                      }))
-                    }
-                    onUpdateMeta={(patch) =>
-                      setDoc((prev) => ({
-                        ...prev,
-                        meta: { ...prev.meta, ...patch },
-                      }))
-                    }
-                  />
-                )}
-              </div>
+              const advancedTabsBlock = editorMode ? (
+                <AdvancedTabsPanel
+                  doc={doc}
+                  issues={issues}
+                  openSequencesSignal={openSequencesSignal}
+                  onAddSequence={(seq) =>
+                    setDoc((prev) => ({ ...prev, sequences: [...prev.sequences, seq] }))
+                  }
+                  onUpdateSequence={(idx, patch) =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      sequences: prev.sequences.map((s, i) =>
+                        i === idx ? { ...s, ...patch } : s
+                      ),
+                    }))
+                  }
+                  onDeleteSequence={(idx) =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      sequences: prev.sequences.filter((_, i) => i !== idx),
+                    }))
+                  }
+                  onUpdateBehaviors={(patch) =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      behaviors: { ...prev.behaviors, ...patch },
+                    }))
+                  }
+                  onUpdateTriggers={(patch) =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      trigger_keys: { ...prev.trigger_keys, ...patch },
+                    }))
+                  }
+                  onUpdateMeta={(patch) =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      meta: { ...prev.meta, ...patch },
+                    }))
+                  }
+                />
+              ) : null;
 
-              <div className="flex w-full flex-col gap-2.5 lg:w-[360px] lg:shrink-0">
+              const sidebarBlock = (
                 <EditorSidebar
                   doc={doc}
                   selectedKey={selectedKey}
@@ -656,7 +667,9 @@ export default function App() {
                   onSetFocusedLayer={setFocusedLayer}
                   onUpdateKeyLayer={updateKeyLayer}
                 />
+              );
 
+              const livePreviewBlock = (
                 <LivePreview
                   doc={doc}
                   text={previewText}
@@ -676,8 +689,34 @@ export default function App() {
                     setLinkArmed(false);
                   }}
                 />
-              </div>
-            </div>
+              );
+
+              if (isDesktop) {
+                return (
+                  <div className="flex flex-row items-start gap-3">
+                    <div className="min-w-0 flex-1 space-y-2.5">
+                      {keyboardBlock}
+                      {viewerInspectorBlock}
+                      {advancedTabsBlock}
+                    </div>
+                    <div className="flex w-[360px] shrink-0 flex-col gap-2.5">
+                      {sidebarBlock}
+                      {livePreviewBlock}
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <div className="flex flex-col gap-2.5">
+                  {keyboardBlock}
+                  {sidebarBlock}
+                  {viewerInspectorBlock}
+                  {advancedTabsBlock}
+                  {livePreviewBlock}
+                </div>
+              );
+            })()}
           </>
         )}
       </main>
