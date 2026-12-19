@@ -38,6 +38,7 @@ export component EditorSidebar inherits Rectangle {
     in property <string> selected-key-label: "";
     in-out property <int> focused-layer-index: 0;
     in-out property <bool> show-helpers: true;
+    in property <bool> read-only: false;
 
     in-out property <string> layer-normal: "";
     in-out property <string> layer-shift: "";
@@ -135,11 +136,17 @@ export component EditorSidebar inherits Rectangle {
                             horizontal-stretch: 1;
                             height: 38px;
                             font-size: 17px;
-                            placeholder-text: "Empty";
+                            read-only: root.read-only;
+                            placeholder-text: root.read-only ? "Unmapped" : "Empty";
                             text <=> root.layer-normal;
-                            edited(v) => { root.focused-layer-index = 0; root.update-key-layer(0, v); }
+                            edited(v) => {
+                                if (!root.read-only) {
+                                    root.focused-layer-index = 0;
+                                    root.update-key-layer(0, v);
+                                }
+                            }
                         }
-                        Button {
+                        if !root.read-only : Button {
                             text: "✕";
                             width: 38px;
                             clicked => { root.layer-normal = ""; root.update-key-layer(0, ""); }
@@ -153,11 +160,17 @@ export component EditorSidebar inherits Rectangle {
                             horizontal-stretch: 1;
                             height: 38px;
                             font-size: 17px;
-                            placeholder-text: "Empty";
+                            read-only: root.read-only;
+                            placeholder-text: root.read-only ? "Unmapped" : "Empty";
                             text <=> root.layer-shift;
-                            edited(v) => { root.focused-layer-index = 1; root.update-key-layer(1, v); }
+                            edited(v) => {
+                                if (!root.read-only) {
+                                    root.focused-layer-index = 1;
+                                    root.update-key-layer(1, v);
+                                }
+                            }
                         }
-                        Button {
+                        if !root.read-only : Button {
                             text: "✕";
                             width: 38px;
                             clicked => { root.layer-shift = ""; root.update-key-layer(1, ""); }
@@ -176,11 +189,17 @@ export component EditorSidebar inherits Rectangle {
                             horizontal-stretch: 1;
                             height: 38px;
                             font-size: 17px;
-                            placeholder-text: "Empty";
+                            read-only: root.read-only;
+                            placeholder-text: root.read-only ? "Unmapped" : "Empty";
                             text <=> root.layer-altgr;
-                            edited(v) => { root.focused-layer-index = 2; root.update-key-layer(2, v); }
+                            edited(v) => {
+                                if (!root.read-only) {
+                                    root.focused-layer-index = 2;
+                                    root.update-key-layer(2, v);
+                                }
+                            }
                         }
-                        Button {
+                        if !root.read-only : Button {
                             text: "✕";
                             width: 38px;
                             clicked => { root.layer-altgr = ""; root.update-key-layer(2, ""); }
@@ -199,11 +218,17 @@ export component EditorSidebar inherits Rectangle {
                             horizontal-stretch: 1;
                             height: 38px;
                             font-size: 17px;
-                            placeholder-text: "Empty";
+                            read-only: root.read-only;
+                            placeholder-text: root.read-only ? "Unmapped" : "Empty";
                             text <=> root.layer-shift-altgr;
-                            edited(v) => { root.focused-layer-index = 3; root.update-key-layer(3, v); }
+                            edited(v) => {
+                                if (!root.read-only) {
+                                    root.focused-layer-index = 3;
+                                    root.update-key-layer(3, v);
+                                }
+                            }
                         }
-                        Button {
+                        if !root.read-only : Button {
                             text: "✕";
                             width: 38px;
                             clicked => { root.layer-shift-altgr = ""; root.update-key-layer(3, ""); }
@@ -211,12 +236,12 @@ export component EditorSidebar inherits Rectangle {
                     }
                 }
 
-                Rectangle {
+                if !root.read-only : Rectangle {
                     height: 1px;
                     background: AppTheme.border-subtle;
                 }
 
-                VerticalLayout {
+                if !root.read-only : VerticalLayout {
                     spacing: 8px;
                     HorizontalLayout {
                         spacing: 8px;

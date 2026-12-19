@@ -295,25 +295,15 @@ export component MainWindow inherits Window {
                     update-metadata => { root.update-metadata(); }
                 }
 
-                if !root.editor-mode : LivePreview {
-                    vertical-stretch: 1;
-                    preview-text <=> root.preview-text;
-                    last-codepoint: root.last-codepoint;
-                    link-armed: root.link-armed;
-                    active-rules-label: root.active-rules-label;
-                    preview-key-pressed(k, s, a) => { root.preview-key-pressed(k, s, a); }
-                    preview-edited(txt) => { root.preview-edited(txt); }
-                    clear-preview => { root.clear-preview(); }
-                    copy-preview => { root.copy-preview(); }
-                }
             }
 
-            if root.editor-mode : VerticalLayout {
+            VerticalLayout {
                 width: 360px;
                 spacing: 10px;
 
                 sidebar-wide := EditorSidebar {
                     width: 360px;
+                    read-only: !root.editor-mode;
                     selected-key-code: root.selected-key-code;
                     selected-key-label: root.selected-key-label;
                     focused-layer-index <=> root.focused-layer-index;
@@ -358,8 +348,9 @@ export component MainWindow inherits Window {
                     cycle-layer => { root.cycle-layer(); }
                 }
 
-                if root.editor-mode : sidebar-narrow := EditorSidebar {
-                    min-height: 360px;
+                sidebar-narrow := EditorSidebar {
+                    read-only: !root.editor-mode;
+                    min-height: 260px;
                     selected-key-code: root.selected-key-code;
                     selected-key-label: root.selected-key-label;
                     focused-layer-index <=> root.focused-layer-index;
