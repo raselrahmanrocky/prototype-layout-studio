@@ -21,7 +21,7 @@ export component PhoneticPanel inherits Rectangle {
     in-out property <string> blocked-keys: "";
     in-out property <string> dictionary-id: "";
     in-out property <string> reverse-map-id: "";
-    in property <[PhoneticRuleItem]> rules: [];
+    in property <int> rule-count: 0;
     in-out property <string> meta-name: "";
     in-out property <string> meta-version: "";
     in-out property <string> meta-developer: "";
@@ -31,10 +31,6 @@ export component PhoneticPanel inherits Rectangle {
     in property <string> tester-output: "";
     in property <string> tester-trace: "";
 
-    callback add-rule();
-    callback update-rule(int, string, string, string, bool);
-    callback delete-rule(int);
-    callback move-rule(int, int);
     callback settings-changed();
     callback sort-by-pattern-length(bool);
     callback sort-by-replacement-length(bool);
@@ -69,14 +65,14 @@ export component PhoneticPanel inherits Rectangle {
                         vertical-alignment: center;
                     }
                     Text {
-                        text: root.rules.length + " rules";
+                        text: root.rule-count + " rules";
                         font-size: 11px;
                         color: AppTheme.text-secondary;
                         vertical-alignment: center;
                     }
                 }
                 Text {
-                    text: "Rules run top to bottom with Longest Match First priority. Use $1 (or ${1}) for group references and $$ for a literal $.";
+                    text: "Engine settings, builder tools, rule tester, and metadata. Ordered rules are in the panel below the keyboard.";
                     font-size: 11px;
                     color: AppTheme.text-secondary;
                     wrap: word-wrap;
@@ -285,124 +281,6 @@ export component PhoneticPanel inherits Rectangle {
                                 color: AppTheme.warning;
                                 wrap: word-wrap;
                             }
-                        }
-                    }
-                }
-            }
-
-            // Ordered Rules Table
-            Rectangle {
-                height: 1px;
-                background: AppTheme.border-subtle;
-            }
-
-            VerticalLayout {
-                spacing: 6px;
-                HorizontalLayout {
-                    alignment: space-between;
-                    Text {
-                        text: "Ordered Rules";
-                        font-size: 12px;
-                        font-weight: 600;
-                        color: AppTheme.text-primary;
-                        vertical-alignment: center;
-                    }
-                    Button {
-                        text: "+ Add Rule";
-                        enabled: !root.read-only;
-                        clicked => { root.add-rule(); }
-                    }
-                }
-
-                if root.rules.length == 0 : Text {
-                    text: "No rules yet. Click + Add Rule to create your first phonetic rewrite rule.";
-                    font-size: 11px;
-                    color: AppTheme.text-secondary;
-                    wrap: word-wrap;
-                }
-
-                for rule in root.rules : Rectangle {
-                    border-radius: 6px;
-                    border-width: 1px;
-                    border-color: rule.is-error ? AppTheme.danger : AppTheme.border-subtle;
-                    background: rule.enabled ? AppTheme.bg-window : AppTheme.bg-subtle;
-
-                    VerticalLayout {
-                        padding: 6px;
-                        spacing: 4px;
-
-                        HorizontalLayout {
-                            spacing: 4px;
-                            Text {
-                                width: 24px;
-                                text: (rule.index + 1) + ".";
-                                font-size: 11px;
-                                color: AppTheme.text-secondary;
-                                vertical-alignment: center;
-                            }
-                            LineEdit {
-                                horizontal-stretch: 1;
-                                text: rule.pattern;
-                                read-only: root.read-only;
-                                placeholder-text: "Pattern";
-                                edited(v) => {
-                                    root.update-rule(rule.index, v, rule.replacement, rule.comment, rule.enabled);
-                                }
-                            }
-                            LineEdit {
-                                horizontal-stretch: 1;
-                                text: rule.replacement;
-                                read-only: root.read-only;
-                                placeholder-text: "Replacement";
-                                edited(v) => {
-                                    root.update-rule(rule.index, rule.pattern, v, rule.comment, rule.enabled);
-                                }
-                            }
-                        }
-
-                        HorizontalLayout {
-                            spacing: 4px;
-                            LineEdit {
-                                horizontal-stretch: 1;
-                                text: rule.comment;
-                                read-only: root.read-only;
-                                placeholder-text: "Comment";
-                                edited(v) => {
-                                    root.update-rule(rule.index, rule.pattern, rule.replacement, v, rule.enabled);
-                                }
-                            }
-                            FluentCheck {
-                                text: "On";
-                                checked: rule.enabled;
-                                enabled: !root.read-only;
-                                toggled(val) => {
-                                    if (!root.read-only) {
-                                        root.update-rule(rule.index, rule.pattern, rule.replacement, rule.comment, val);
-                                    }
-                                }
-                            }
-                            Button {
-                                text: "↑";
-                                enabled: !root.read-only && rule.index > 0;
-                                clicked => { root.move-rule(rule.index, -1); }
-                            }
-                            Button {
-                                text: "↓";
-                                enabled: !root.read-only && rule.index < root.rules.length - 1;
-                                clicked => { root.move-rule(rule.index, 1); }
-                            }
-                            Button {
-                                text: "×";
-                                enabled: !root.read-only;
-                                clicked => { root.delete-rule(rule.index); }
-                            }
-                        }
-
-                        if rule.warning != "" : Text {
-                            text: rule.warning;
-                            font-size: 11px;
-                            color: rule.is-error ? AppTheme.danger : AppTheme.warning;
-                            wrap: word-wrap;
                         }
                     }
                 }

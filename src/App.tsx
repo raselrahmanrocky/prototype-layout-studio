@@ -10,6 +10,7 @@ import { EditorSidebar } from './components/EditorSidebar';
 import { KeyboardGrid } from './components/KeyboardGrid';
 import { LivePreview } from './components/LivePreview';
 import { PhoneticPanel } from './components/PhoneticPanel';
+import { PhoneticRulesPanel } from './components/PhoneticRulesPanel';
 import { RustSourceExplorer } from './components/RustSourceExplorer';
 import { findPhysicalKey } from './core/keys';
 import { PhoneticSession } from './core/phonetic';
@@ -738,23 +739,32 @@ export default function App() {
                 />
               ) : null;
 
+              const updatePhonetic = (patch: Partial<LayoutDocument['phonetic']>) =>
+                setDoc((prev) => ({
+                  ...prev,
+                  phonetic: { ...prev.phonetic, ...patch },
+                }));
+
               const phoneticPanelBlock = (
                 <PhoneticPanel
                   doc={doc}
                   issues={issues}
                   readOnly={!editorMode}
-                  onUpdatePhonetic={(patch) =>
-                    setDoc((prev) => ({
-                      ...prev,
-                      phonetic: { ...prev.phonetic, ...patch },
-                    }))
-                  }
+                  onUpdatePhonetic={updatePhonetic}
                   onUpdateMeta={(patch) =>
                     setDoc((prev) => ({
                       ...prev,
                       meta: { ...prev.meta, ...patch },
                     }))
                   }
+                />
+              );
+
+              const phoneticRulesBlock = (
+                <PhoneticRulesPanel
+                  doc={doc}
+                  readOnly={!editorMode}
+                  onUpdatePhonetic={updatePhonetic}
                 />
               );
 
@@ -804,15 +814,17 @@ export default function App() {
                     <div className="flex flex-row items-start gap-3">
                       <div className="min-w-0 flex-1 space-y-2.5">
                         {keyboardBlock}
+                        {phoneticRulesBlock}
                         {livePreviewBlock}
                       </div>
-                      <div className="w-[460px] shrink-0">{phoneticPanelBlock}</div>
+                      <div className="w-[360px] shrink-0">{phoneticPanelBlock}</div>
                     </div>
                   );
                 }
                 return (
                   <div className="flex flex-col gap-2.5">
                     {keyboardBlock}
+                    {phoneticRulesBlock}
                     {phoneticPanelBlock}
                     {livePreviewBlock}
                   </div>
