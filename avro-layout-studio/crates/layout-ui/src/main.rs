@@ -472,13 +472,23 @@ fn main() -> Result<(), slint::PlatformError> {
         let st = state.clone();
         window.on_new_blank_layout(move || {
             let mut s = st.borrow_mut();
-            let doc = LayoutDocument::blank();
+            let mut doc = LayoutDocument::blank();
+            doc.sequences.push(KeySequence {
+                keys: Vec::new(),
+                pattern: String::new(),
+                is_regex: false,
+                output: String::new(),
+                comment: String::new(),
+                enabled: true,
+            });
             s.doc = doc.clone();
             s.simulator.update_document(doc);
             s.simulator.clear();
             s.selected_key = None;
             if let Some(win) = w.upgrade() {
                 win.set_preview_text(SharedString::default());
+                win.set_sequence_search_query(SharedString::from(""));
+                win.set_active_advanced_tab(0);
                 sync_all_ui(&win, &s);
             }
         });

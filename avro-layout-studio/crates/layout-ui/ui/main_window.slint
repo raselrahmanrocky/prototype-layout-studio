@@ -42,6 +42,7 @@ export component MainWindow inherits Window {
 
     in property <[SequenceItem]> sequences: [];
     in-out property <string> sequence-search-query: "";
+    in-out property <int> active-advanced-tab: -1;
 
     in-out property <string> link-key-code: "KeyG";
     in-out property <string> link-key-custom: "KeyG";
@@ -253,6 +254,7 @@ export component MainWindow inherits Window {
                 }
 
                 if root.editor-mode : AdvancedPanel {
+                    active-tab <=> root.active-advanced-tab;
                     sequences: root.sequences;
                     sequence-search-query <=> root.sequence-search-query;
                     link-key-code <=> root.link-key-code;
@@ -390,6 +392,7 @@ export component MainWindow inherits Window {
                 }
 
                 if root.editor-mode : AdvancedPanel {
+                    active-tab <=> root.active-advanced-tab;
                     sequences: root.sequences;
                     sequence-search-query <=> root.sequence-search-query;
                     link-key-code <=> root.link-key-code;

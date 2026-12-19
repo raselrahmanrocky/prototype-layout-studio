@@ -9,6 +9,7 @@ type AdvancedTab = 'sequences' | 'rules' | 'meta';
 interface AdvancedTabsPanelProps {
   doc: LayoutDocument;
   issues: ValidationIssue[];
+  openSequencesSignal?: number;
   onAddSequence: (seq: KeySequence) => void;
   onUpdateSequence: (index: number, patch: Partial<KeySequence>) => void;
   onDeleteSequence: (index: number) => void;
@@ -261,6 +262,7 @@ const SequenceRow: React.FC<SequenceRowProps> = ({
 export const AdvancedTabsPanel: React.FC<AdvancedTabsPanelProps> = ({
   doc,
   issues,
+  openSequencesSignal = 0,
   onAddSequence,
   onUpdateSequence,
   onDeleteSequence,
@@ -291,6 +293,14 @@ export const AdvancedTabsPanel: React.FC<AdvancedTabsPanelProps> = ({
     setSequenceQuery('');
     setListVersion((v) => v + 1);
   }, [doc.meta.id]);
+
+  useEffect(() => {
+    if (openSequencesSignal > 0) {
+      setActiveTab('sequences');
+      setSequenceQuery('');
+      setListVersion((v) => v + 1);
+    }
+  }, [openSequencesSignal]);
 
   useEffect(() => {
     if (!capturingLinkKey) return;

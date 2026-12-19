@@ -38,6 +38,7 @@ export default function App() {
   const [selectedKey, setSelectedKey] = useState<string | null>('KeyJ');
   const [focusedLayer, setFocusedLayer] = useState<KeyLayer>('normal');
   const [autoFocusRequest, setAutoFocusRequest] = useState(0);
+  const [openSequencesSignal, setOpenSequencesSignal] = useState(0);
   const [pressedKeys, setPressedKeys] = useState<Set<string>>(new Set());
 
   const [previewFocused, setPreviewFocused] = useState(false);
@@ -337,9 +338,21 @@ export default function App() {
   };
 
   const handleNewBlank = () => {
+    const blank = createBlankLayout();
+    blank.sequences = [
+      {
+        keys: [],
+        pattern: '',
+        is_regex: false,
+        output: '',
+        comment: '',
+        enabled: true,
+      },
+    ];
     setActivePresetId('');
-    setDoc(createBlankLayout());
+    setDoc(blank);
     setSelectedKey('KeyJ');
+    setOpenSequencesSignal((n) => n + 1);
     engineRef.current.clear();
     setPreviewText('');
     setLastCodepoint('');
@@ -645,6 +658,7 @@ export default function App() {
                   <AdvancedTabsPanel
                     doc={doc}
                     issues={issues}
+                    openSequencesSignal={openSequencesSignal}
                     onAddSequence={(seq) =>
                       setDoc((prev) => ({ ...prev, sequences: [...prev.sequences, seq] }))
                     }

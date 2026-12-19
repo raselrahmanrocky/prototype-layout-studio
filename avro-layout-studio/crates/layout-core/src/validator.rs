@@ -52,11 +52,13 @@ pub fn validate_document(doc: &LayoutDocument) -> Vec<ValidationIssue> {
                 });
             }
         } else if seq.keys.is_empty() {
-            issues.push(ValidationIssue {
-                severity: ValidationSeverity::Warning,
-                field: format!("sequences[{idx}].keys"),
-                message: format!("Sequence #{idx} has no trigger keys defined."),
-            });
+            if !seq.output.trim().is_empty() || !seq.comment.trim().is_empty() {
+                issues.push(ValidationIssue {
+                    severity: ValidationSeverity::Warning,
+                    field: format!("sequences[{idx}].keys"),
+                    message: format!("Sequence #{idx} has no trigger keys defined."),
+                });
+            }
         } else if let Some(prev_idx) = seen_sequences.insert(seq.keys.clone(), idx) {
             issues.push(ValidationIssue {
                 severity: ValidationSeverity::Warning,
