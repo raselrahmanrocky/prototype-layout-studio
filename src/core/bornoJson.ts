@@ -135,6 +135,7 @@ export function isBornoJson(raw: unknown): raw is BornoLayoutJson {
   if (!raw || typeof raw !== 'object') return false;
   const obj = raw as Record<string, unknown>;
   if ('schema_version' in obj || ('info' in obj && 'layout' in obj)) return false;
+  if (obj.phonetic === true || 'non_zoiner_list' in obj || 'compiledKeys' in obj) return false;
   return (
     'user_mappings' in obj ||
     'user_sequences' in obj ||

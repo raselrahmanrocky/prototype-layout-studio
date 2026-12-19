@@ -78,18 +78,54 @@ export interface KeySequence {
   enabled: boolean;
 }
 
+export type LayoutEngineKind = 'fixed' | 'phonetic';
+
+export interface PhoneticRule {
+  pattern: string;
+  replacement: string;
+  comment: string;
+  enabled: boolean;
+}
+
+export interface PhoneticConfig {
+  single_pass: boolean;
+  macro_translate: boolean;
+  ignore_chars: string[];
+  non_joiner_chars: string[];
+  blocked_keys: string[];
+  dictionary_id: string;
+  reverse_map_id: string;
+  rules: PhoneticRule[];
+}
+
+export function emptyPhoneticConfig(): PhoneticConfig {
+  return {
+    single_pass: false,
+    macro_translate: false,
+    ignore_chars: [],
+    non_joiner_chars: [],
+    blocked_keys: [],
+    dictionary_id: '',
+    reverse_map_id: '',
+    rules: [],
+  };
+}
+
 export interface LayoutDocument {
   schema_version: number;
+  engine: LayoutEngineKind;
   meta: LayoutMeta;
   behaviors: LayoutBehaviors;
   trigger_keys: TriggerKeys;
   keymap: Record<string, KeyMapping>;
   sequences: KeySequence[];
+  phonetic: PhoneticConfig;
 }
 
-export function createBlankLayout(): LayoutDocument {
+export function createBlankLayout(engine: LayoutEngineKind = 'fixed'): LayoutDocument {
   return {
-    schema_version: 1,
+    schema_version: 2,
+    engine,
     meta: {
       id: 'new-custom-layout',
       name: '',
@@ -116,5 +152,7 @@ export function createBlankLayout(): LayoutDocument {
     },
     keymap: {},
     sequences: [],
+    phonetic: emptyPhoneticConfig(),
   };
 }
+

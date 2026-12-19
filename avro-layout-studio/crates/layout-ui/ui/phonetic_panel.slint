@@ -1,0 +1,457 @@
+import { Button, LineEdit, ScrollView } from "std-widgets.slint";
+import { AppTheme } from "theme.slint";
+import { FluentCheck } from "widgets.slint";
+
+export struct PhoneticRuleItem {
+    index: int,
+    pattern: string,
+    replacement: string,
+    comment: string,
+    enabled: bool,
+    warning: string,
+    is-error: bool,
+}
+
+export component PhoneticPanel inherits Rectangle {
+    in property <bool> read-only: false;
+    in-out property <bool> single-pass: false;
+    in-out property <bool> macro-translate: false;
+    in-out property <string> ignore-chars: "";
+    in-out property <string> non-joiner-chars: "";
+    in-out property <string> blocked-keys: "";
+    in-out property <string> dictionary-id: "";
+    in-out property <string> reverse-map-id: "";
+    in property <[PhoneticRuleItem]> rules: [];
+    in-out property <string> meta-name: "";
+    in-out property <string> meta-version: "";
+    in-out property <string> meta-developer: "";
+    in-out property <string> meta-comment: "";
+    in property <string> validation-summary: "";
+    in-out property <string> tester-input: "";
+    in property <string> tester-output: "";
+    in property <string> tester-trace: "";
+
+    callback add-rule();
+    callback update-rule(int, string, string, string, bool);
+    callback delete-rule(int);
+    callback move-rule(int, int);
+    callback settings-changed();
+    callback sort-by-pattern-length(bool);
+    callback sort-by-replacement-length(bool);
+    callback sort-chains();
+    callback swap-keys-values();
+    callback run-tester(string);
+    callback update-metadata();
+
+    background: AppTheme.bg-card;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: AppTheme.border-subtle;
+    vertical-stretch: 1;
+
+    ScrollView {
+        vertical-stretch: 1;
+
+        VerticalLayout {
+            padding: 12px;
+            spacing: 12px;
+
+            // Header
+            VerticalLayout {
+                spacing: 4px;
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "Phonetic Builder";
+                        font-size: 13px;
+                        font-weight: 600;
+                        color: AppTheme.text-primary;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: root.rules.length + " rules";
+                        font-size: 11px;
+                        color: AppTheme.text-secondary;
+                        vertical-alignment: center;
+                    }
+                }
+                Text {
+                    text: "Rules run top to bottom. Use $1 (or ${1}) for group references and $$ for a literal $.";
+                    font-size: 11px;
+                    color: AppTheme.text-secondary;
+                    wrap: word-wrap;
+                }
+            }
+
+            // Settings
+            Rectangle {
+                height: 1px;
+                background: AppTheme.border-subtle;
+            }
+
+            VerticalLayout {
+                spacing: 6px;
+                Text {
+                    text: "Engine Settings";
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: AppTheme.text-primary;
+                }
+
+                FluentCheck {
+                    text: "Single-Pass Conversion";
+                    checked <=> root.single-pass;
+                    enabled: !root.read-only;
+                    toggled => {
+                        if (!root.read-only) {
+                            root.settings-changed();
+                        }
+                    }
+                }
+
+                FluentCheck {
+                    text: "Macro Translate (experimental, not active in v1)";
+                    checked <=> root.macro-translate;
+                    enabled: !root.read-only;
+                    toggled => {
+                        if (!root.read-only) {
+                            root.settings-changed();
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    VerticalLayout {
+                        spacing: 3px;
+                        horizontal-stretch: 1;
+                        Text { text: "Ignore Chars"; font-size: 11px; color: AppTheme.text-secondary; }
+                        LineEdit {
+                            text <=> root.ignore-chars;
+                            read-only: root.read-only;
+                            placeholder-text: "e.g. ⠀";
+                            edited => { root.settings-changed(); }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 3px;
+                        horizontal-stretch: 1;
+                        Text { text: "Non-Joiner Chars"; font-size: 11px; color: AppTheme.text-secondary; }
+                        LineEdit {
+                            text <=> root.non-joiner-chars;
+                            read-only: root.read-only;
+                            placeholder-text: "e.g. .";
+                            edited => { root.settings-changed(); }
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: 3px;
+                    Text { text: "Blocked Keys (comma-separated, informational)"; font-size: 11px; color: AppTheme.text-secondary; }
+                    LineEdit {
+                        text <=> root.blocked-keys;
+                        read-only: root.read-only;
+                        placeholder-text: "Digit1, Tab";
+                        edited => { root.settings-changed(); }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    VerticalLayout {
+                        spacing: 3px;
+                        horizontal-stretch: 1;
+                        Text { text: "Dictionary ID"; font-size: 11px; color: AppTheme.text-secondary; }
+                        LineEdit {
+                            text <=> root.dictionary-id;
+                            read-only: root.read-only;
+                            placeholder-text: "bangla_dict";
+                            edited => { root.settings-changed(); }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 3px;
+                        horizontal-stretch: 1;
+                        Text { text: "Reverse Map ID"; font-size: 11px; color: AppTheme.text-secondary; }
+                        LineEdit {
+                            text <=> root.reverse-map-id;
+                            read-only: root.read-only;
+                            placeholder-text: "optional";
+                            edited => { root.settings-changed(); }
+                        }
+                    }
+                }
+            }
+
+            // Tools & Tester
+            Rectangle {
+                height: 1px;
+                background: AppTheme.border-subtle;
+            }
+
+            VerticalLayout {
+                spacing: 6px;
+                Text {
+                    text: "Builder Tools";
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: AppTheme.text-primary;
+                }
+
+                HorizontalLayout {
+                    spacing: 4px;
+                    Button {
+                        text: "Pat ↑";
+                        enabled: !root.read-only;
+                        clicked => { root.sort-by-pattern-length(false); }
+                    }
+                    Button {
+                        text: "Pat ↓";
+                        enabled: !root.read-only;
+                        clicked => { root.sort-by-pattern-length(true); }
+                    }
+                    Button {
+                        text: "Rep ↑";
+                        enabled: !root.read-only;
+                        clicked => { root.sort-by-replacement-length(false); }
+                    }
+                    Button {
+                        text: "Rep ↓";
+                        enabled: !root.read-only;
+                        clicked => { root.sort-by-replacement-length(true); }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    Button {
+                        text: "Sort Chains";
+                        enabled: !root.read-only;
+                        clicked => { root.sort-chains(); }
+                    }
+                    Button {
+                        text: "Swap K ↔ V";
+                        enabled: !root.read-only;
+                        clicked => { root.swap-keys-values(); }
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: 4px;
+                    Text {
+                        text: "Rule Tester";
+                        font-size: 11px;
+                        font-weight: 600;
+                        color: AppTheme.text-secondary;
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        LineEdit {
+                            horizontal-stretch: 1;
+                            text <=> root.tester-input;
+                            placeholder-text: "Type sample word (e.g. amar)";
+                            edited(val) => { root.run-tester(val); }
+                        }
+                        Button {
+                            text: "Test";
+                            clicked => { root.run-tester(root.tester-input); }
+                        }
+                    }
+                    if root.tester-input != "" : Rectangle {
+                        background: AppTheme.bg-subtle;
+                        border-radius: 6px;
+                        border-width: 1px;
+                        border-color: AppTheme.border-subtle;
+                        VerticalLayout {
+                            padding: 8px;
+                            spacing: 4px;
+                            Text {
+                                text: "Output: " + root.tester-output;
+                                font-family: "Kalpurush";
+                                font-size: 14px;
+                                color: AppTheme.text-primary;
+                                wrap: word-wrap;
+                            }
+                            if root.tester-trace != "" : Text {
+                                text: root.tester-trace;
+                                font-size: 11px;
+                                color: AppTheme.text-secondary;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Ordered Rules Table
+            Rectangle {
+                height: 1px;
+                background: AppTheme.border-subtle;
+            }
+
+            VerticalLayout {
+                spacing: 6px;
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "Ordered Rules";
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: AppTheme.text-primary;
+                        vertical-alignment: center;
+                    }
+                    Button {
+                        text: "+ Add Rule";
+                        enabled: !root.read-only;
+                        clicked => { root.add-rule(); }
+                    }
+                }
+
+                if root.rules.length == 0 : Text {
+                    text: "No rules yet. Click + Add Rule to create your first phonetic rewrite rule.";
+                    font-size: 11px;
+                    color: AppTheme.text-secondary;
+                    wrap: word-wrap;
+                }
+
+                for rule in root.rules : Rectangle {
+                    border-radius: 6px;
+                    border-width: 1px;
+                    border-color: rule.is-error ? AppTheme.danger : AppTheme.border-subtle;
+                    background: rule.enabled ? AppTheme.bg-window : AppTheme.bg-subtle;
+
+                    VerticalLayout {
+                        padding: 6px;
+                        spacing: 4px;
+
+                        HorizontalLayout {
+                            spacing: 4px;
+                            Text {
+                                width: 24px;
+                                text: (rule.index + 1) + ".";
+                                font-size: 11px;
+                                color: AppTheme.text-secondary;
+                                vertical-alignment: center;
+                            }
+                            LineEdit {
+                                horizontal-stretch: 1;
+                                text: rule.pattern;
+                                read-only: root.read-only;
+                                placeholder-text: "Pattern";
+                                edited(v) => {
+                                    root.update-rule(rule.index, v, rule.replacement, rule.comment, rule.enabled);
+                                }
+                            }
+                            LineEdit {
+                                horizontal-stretch: 1;
+                                text: rule.replacement;
+                                read-only: root.read-only;
+                                placeholder-text: "Replacement";
+                                edited(v) => {
+                                    root.update-rule(rule.index, rule.pattern, v, rule.comment, rule.enabled);
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 4px;
+                            LineEdit {
+                                horizontal-stretch: 1;
+                                text: rule.comment;
+                                read-only: root.read-only;
+                                placeholder-text: "Comment";
+                                edited(v) => {
+                                    root.update-rule(rule.index, rule.pattern, rule.replacement, v, rule.enabled);
+                                }
+                            }
+                            FluentCheck {
+                                text: "On";
+                                checked: rule.enabled;
+                                enabled: !root.read-only;
+                                toggled(val) => {
+                                    if (!root.read-only) {
+                                        root.update-rule(rule.index, rule.pattern, rule.replacement, rule.comment, val);
+                                    }
+                                }
+                            }
+                            Button {
+                                text: "↑";
+                                enabled: !root.read-only && rule.index > 0;
+                                clicked => { root.move-rule(rule.index, -1); }
+                            }
+                            Button {
+                                text: "↓";
+                                enabled: !root.read-only && rule.index < root.rules.length - 1;
+                                clicked => { root.move-rule(rule.index, 1); }
+                            }
+                            Button {
+                                text: "×";
+                                enabled: !root.read-only;
+                                clicked => { root.delete-rule(rule.index); }
+                            }
+                        }
+
+                        if rule.warning != "" : Text {
+                            text: rule.warning;
+                            font-size: 11px;
+                            color: rule.is-error ? AppTheme.danger : AppTheme.warning;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+
+            // Metadata & Validation Summary
+            Rectangle {
+                height: 1px;
+                background: AppTheme.border-subtle;
+            }
+
+            VerticalLayout {
+                spacing: 6px;
+                Text {
+                    text: "Metadata";
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: AppTheme.text-primary;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    LineEdit {
+                        horizontal-stretch: 1;
+                        text <=> root.meta-name;
+                        read-only: root.read-only;
+                        placeholder-text: "Layout Name";
+                        edited => { root.update-metadata(); }
+                    }
+                    LineEdit {
+                        width: 78px;
+                        text <=> root.meta-version;
+                        read-only: root.read-only;
+                        placeholder-text: "1.0.0";
+                        edited => { root.update-metadata(); }
+                    }
+                }
+                LineEdit {
+                    text <=> root.meta-developer;
+                    read-only: root.read-only;
+                    placeholder-text: "Developer";
+                    edited => { root.update-metadata(); }
+                }
+                LineEdit {
+                    text <=> root.meta-comment;
+                    read-only: root.read-only;
+                    placeholder-text: "Comment";
+                    edited => { root.update-metadata(); }
+                }
+                if root.validation-summary != "" : Text {
+                    text: root.validation-summary;
+                    font-size: 11px;
+                    color: AppTheme.warning;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

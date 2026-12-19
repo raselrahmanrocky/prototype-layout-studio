@@ -9,4 +9,5 @@ description = "Pure Rust fixed-layout Bangla keyboard schema, presets, validator
 serde = { workspace = true }
 serde_json = { workspace = true }
 regex = { workspace = true }
+fancy-regex = "0.20"
 thiserror = { workspace = true }

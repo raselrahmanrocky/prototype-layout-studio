@@ -9,16 +9,18 @@ import { AdvancedTabsPanel } from './components/AdvancedTabsPanel';
 import { EditorSidebar } from './components/EditorSidebar';
 import { KeyboardGrid } from './components/KeyboardGrid';
 import { LivePreview } from './components/LivePreview';
+import { PhoneticPanel } from './components/PhoneticPanel';
 import { RustSourceExplorer } from './components/RustSourceExplorer';
 import { findPhysicalKey } from './core/keys';
+import { PhoneticSession } from './core/phonetic';
 import { BUNDLED_PRESETS, clonePreset, parseLayoutJson } from './core/presets';
 import {
   KEY_LAYERS,
   createBlankLayout,
   emptyKeyMapping,
   type KeyLayer,
-  type KeySequence,
   type LayoutDocument,
+  type LayoutEngineKind,
 } from './core/schema';
 import { SimulatorEngine } from './core/simulator';
 import { hasBlockingErrors, validateDocument } from './core/validator';
@@ -47,6 +49,7 @@ export default function App() {
   const [cursorTarget, setCursorTarget] = useState<{ pos: number; version: number } | null>(null);
   const [lastCodepoint, setLastCodepoint] = useState('');
   const [linkArmed, setLinkArmed] = useState(false);
+  const [phoneticRawBuffer, setPhoneticRawBuffer] = useState('');
   const [viewerInspector, setViewerInspector] = useState(
     'Press any physical key to inspect its active mapping and Unicode codepoint'
   );
@@ -57,9 +60,16 @@ export default function App() {
   const previewTextRef = useRef(previewText);
   previewTextRef.current = previewText;
   const engineRef = useRef<SimulatorEngine>(new SimulatorEngine(doc));
+  const phoneticSessionRef = useRef<PhoneticSession>(new PhoneticSession(doc.phonetic));
+
+  const isPhonetic = doc.engine === 'phonetic';
 
   useEffect(() => {
     engineRef.current.updateDocument(doc);
+    phoneticSessionRef.current.updateConfig(doc.phonetic);
+    if (doc.engine === 'phonetic') {
+      setPreviewText(phoneticSessionRef.current.text());
+    }
   }, [doc]);
 
   useEffect(() => {
@@ -148,7 +158,11 @@ export default function App() {
         setDoc(parsed);
         setSelectedKey(null);
         engineRef.current.clear();
+        phoneticSessionRef.current.clear();
+        phoneticSessionRef.current.updateConfig(parsed.phonetic);
         setPreviewText('');
+        setPhoneticRawBuffer('');
+        setLastCodepoint('');
         setNotice({ kind: 'info', text: `Loaded ${parsed.meta.name || file.name}` });
       } catch {
         setNotice({ kind: 'error', text: 'Invalid JSON layout file.' });
@@ -207,6 +221,31 @@ export default function App() {
     setPreviewText(newText);
     setLastCodepoint('');
     setLinkArmed(false);
+  }, []);
+
+  const handlePhoneticKey = useCallback((keyText: string) => {
+    const out = phoneticSessionRef.current.keyText(keyText);
+    setPreviewText(out);
+    setPhoneticRawBuffer(phoneticSessionRef.current.rawBuffer());
+    const lastChar = Array.from(out).pop();
+    setLastCodepoint(
+      lastChar ? `U+${lastChar.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}` : ''
+    );
+    setLinkArmed(false);
+  }, []);
+
+  const handleSwitchEngine = useCallback((nextEngine: LayoutEngineKind) => {
+    setDoc((prev) => {
+      if (prev.engine === nextEngine) return prev;
+      return { ...prev, schema_version: 2, engine: nextEngine };
+    });
+    engineRef.current.clear();
+    phoneticSessionRef.current.clear();
+    setPreviewText('');
+    setPhoneticRawBuffer('');
+    setLastCodepoint('');
+    setLinkArmed(false);
+    setNotice(null);
   }, []);
 
   // Global keyboard shortcuts & Viewer Mode real-time physical keyboard sync
@@ -319,33 +358,44 @@ export default function App() {
     setDoc(loaded);
     setSelectedKey('KeyJ');
     engineRef.current.clear();
+    phoneticSessionRef.current.clear();
+    phoneticSessionRef.current.updateConfig(loaded.phonetic);
     setPreviewText('');
+    setPhoneticRawBuffer('');
     setLastCodepoint('');
     setLinkArmed(false);
     setNotice(null);
   };
 
   const handleNewBlank = () => {
-    const blank = createBlankLayout();
-    blank.sequences = [
-      {
-        keys: [],
-        pattern: '',
-        is_regex: false,
-        output: '',
-        comment: '',
-        enabled: true,
-      },
-    ];
+    const blank = createBlankLayout(doc.engine);
+    if (blank.engine === 'fixed') {
+      blank.sequences = [
+        {
+          keys: [],
+          pattern: '',
+          is_regex: false,
+          output: '',
+          comment: '',
+          enabled: true,
+        },
+      ];
+      setOpenSequencesSignal((n) => n + 1);
+    }
     setActivePresetId('');
     setDoc(blank);
     setSelectedKey('KeyJ');
-    setOpenSequencesSignal((n) => n + 1);
     engineRef.current.clear();
+    phoneticSessionRef.current.clear();
+    phoneticSessionRef.current.updateConfig(blank.phonetic);
     setPreviewText('');
+    setPhoneticRawBuffer('');
     setLastCodepoint('');
     setLinkArmed(false);
-    setNotice({ kind: 'info', text: 'Started a blank layout.' });
+    setNotice({
+      kind: 'info',
+      text: blank.engine === 'phonetic' ? 'Started a blank phonetic layout.' : 'Started a blank layout.',
+    });
   };
 
   const handleKeyClick = (code: string) => {
@@ -390,6 +440,16 @@ export default function App() {
       return;
     }
     if (previewFocused) {
+      if (doc.engine === 'phonetic') {
+        if (code === 'Space') {
+          handlePhoneticKey(' ');
+        } else if (code === 'Backspace' || code === 'Enter') {
+          handlePhoneticKey(code);
+        } else if (def.labelNormal.length === 1) {
+          handlePhoneticKey(def.labelNormal.toLowerCase());
+        }
+        return;
+      }
       const shift = activeLayer === 'shift' || activeLayer === 'shift_altgr';
       const altgr = activeLayer === 'altgr' || activeLayer === 'shift_altgr';
       const el = previewTextareaRef.current;
@@ -536,6 +596,27 @@ export default function App() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <div
+                    role="group"
+                    aria-label="Layout engine mode"
+                    className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-neutral-800"
+                  >
+                    {(['fixed', 'phonetic'] as const).map((kind) => (
+                      <button
+                        key={kind}
+                        type="button"
+                        onClick={() => handleSwitchEngine(kind)}
+                        className={`rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                          doc.engine === kind
+                            ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-900 dark:text-white'
+                            : 'text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:text-white'
+                        }`}
+                      >
+                        {kind === 'fixed' ? 'Fixed' : 'Phonetic'}
+                      </button>
+                    ))}
+                  </div>
+
                   <button
                     type="button"
                     onClick={() => setEditorMode((prev) => !prev)}
@@ -596,13 +677,14 @@ export default function App() {
                   activeLayer={activeLayer}
                   selectedKey={selectedKey}
                   pressedKeys={pressedKeys}
+                  phoneticMode={isPhonetic}
                   preventFocusSteal={previewFocused || editorMode}
                   onKeyClick={handleKeyClick}
                   onCycleLayer={handleCycleLayer}
                 />
               );
 
-              const viewerInspectorBlock = !editorMode ? (
+              const viewerInspectorBlock = !editorMode && !isPhonetic ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-900">
                   <span className="font-bengali text-sm font-medium text-slate-800 dark:text-neutral-100">
                     {viewerInspector}
@@ -613,7 +695,7 @@ export default function App() {
                 </div>
               ) : null;
 
-              const advancedTabsBlock = editorMode ? (
+              const advancedTabsBlock = editorMode && !isPhonetic ? (
                 <AdvancedTabsPanel
                   doc={doc}
                   issues={issues}
@@ -656,7 +738,27 @@ export default function App() {
                 />
               ) : null;
 
-              const sidebarBlock = (
+              const phoneticPanelBlock = (
+                <PhoneticPanel
+                  doc={doc}
+                  issues={issues}
+                  readOnly={!editorMode}
+                  onUpdatePhonetic={(patch) =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      phonetic: { ...prev.phonetic, ...patch },
+                    }))
+                  }
+                  onUpdateMeta={(patch) =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      meta: { ...prev.meta, ...patch },
+                    }))
+                  }
+                />
+              );
+
+              const sidebarBlock = !isPhonetic ? (
                 <EditorSidebar
                   doc={doc}
                   selectedKey={selectedKey}
@@ -667,7 +769,7 @@ export default function App() {
                   onSetFocusedLayer={setFocusedLayer}
                   onUpdateKeyLayer={updateKeyLayer}
                 />
-              );
+              ) : null;
 
               const livePreviewBlock = (
                 <LivePreview
@@ -677,19 +779,45 @@ export default function App() {
                   textareaRef={previewTextareaRef}
                   lastCodepoint={lastCodepoint}
                   linkArmed={linkArmed}
+                  phoneticMode={isPhonetic}
+                  rawBuffer={phoneticRawBuffer}
                   isFocused={previewFocused}
                   onFocusChange={setPreviewFocused}
                   onSimulatorKey={handleSimulatorKey}
+                  onPhoneticKey={handlePhoneticKey}
                   onDirectTextChange={handleDirectTextChange}
                   onClear={() => {
                     engineRef.current.clear();
+                    phoneticSessionRef.current.clear();
                     setPreviewText('');
+                    setPhoneticRawBuffer('');
                     setCursorTarget((prev) => ({ pos: 0, version: (prev?.version ?? 0) + 1 }));
                     setLastCodepoint('');
                     setLinkArmed(false);
                   }}
                 />
               );
+
+              if (isPhonetic) {
+                if (isDesktop) {
+                  return (
+                    <div className="flex flex-row items-start gap-3">
+                      <div className="min-w-0 flex-1 space-y-2.5">
+                        {keyboardBlock}
+                        {livePreviewBlock}
+                      </div>
+                      <div className="w-[460px] shrink-0">{phoneticPanelBlock}</div>
+                    </div>
+                  );
+                }
+                return (
+                  <div className="flex flex-col gap-2.5">
+                    {keyboardBlock}
+                    {phoneticPanelBlock}
+                    {livePreviewBlock}
+                  </div>
+                );
+              }
 
               if (isDesktop) {
                 return (

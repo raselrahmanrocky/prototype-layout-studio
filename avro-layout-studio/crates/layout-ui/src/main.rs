@@ -1,9 +1,12 @@
 mod win32_titlebar;
 
 use layout_core::{
-    all_rows, find_key, keys::key_code_from_char, list_presets, load_preset,
-    parse_any_layout_json, validate_document, KeyLayer, KeyMapping,
-    KeySequence, LayoutDocument, SimulatorEngine, ValidationSeverity,
+    all_rows, apply_tester, find_chained, find_duplicate_patterns, find_key, find_redundant,
+    has_backslash_group_ref, keys::key_code_from_char, list_presets, load_preset,
+    parse_any_layout_json, pattern_compile_error, sort_by_length, sort_chains, swap_keys_values,
+    validate_document, KeyLayer, KeyMapping, KeySequence, LayoutDocument, LayoutEngineKind,
+    LengthColumn, PhoneticEngine, PhoneticRule, PhoneticSession, SimulatorEngine,
+    ValidationSeverity,
 };
 use slint::{ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
@@ -12,9 +15,21 @@ use std::rc::Rc;
 
 slint::include_modules!();
 
+enum ActiveEngine {
+    Fixed(SimulatorEngine),
+    Phonetic(PhoneticSession),
+}
+
+fn rebuild_engine_for_doc(doc: &LayoutDocument) -> ActiveEngine {
+    match doc.engine {
+        LayoutEngineKind::Fixed => ActiveEngine::Fixed(SimulatorEngine::new(doc.clone())),
+        LayoutEngineKind::Phonetic => ActiveEngine::Phonetic(PhoneticSession::new(&doc.phonetic)),
+    }
+}
+
 struct AppState {
     doc: LayoutDocument,
-    simulator: SimulatorEngine,
+    engine: ActiveEngine,
     active_layer: KeyLayer,
     selected_key: Option<String>,
     pressed_keys: HashSet<String>,
@@ -23,13 +38,32 @@ struct AppState {
 impl AppState {
     fn new() -> Self {
         let doc = load_preset("jatiya").unwrap_or_else(|_| LayoutDocument::default());
-        let simulator = SimulatorEngine::new(doc.clone());
+        let engine = rebuild_engine_for_doc(&doc);
         Self {
             doc,
-            simulator,
+            engine,
             active_layer: KeyLayer::Normal,
             selected_key: None,
             pressed_keys: HashSet::new(),
+        }
+    }
+
+    fn sync_fixed_doc(&mut self) {
+        if let ActiveEngine::Fixed(sim) = &mut self.engine {
+            sim.update_document(self.doc.clone());
+        }
+    }
+
+    fn sync_phonetic_config(&mut self) {
+        if let ActiveEngine::Phonetic(session) = &mut self.engine {
+            session.update_config(&self.doc.phonetic);
+        }
+    }
+
+    fn clear_engine(&mut self) {
+        match &mut self.engine {
+            ActiveEngine::Fixed(sim) => sim.clear(),
+            ActiveEngine::Phonetic(session) => session.clear(),
         }
     }
 }
@@ -229,13 +263,18 @@ fn find_hasanta_key_code(doc: &LayoutDocument) -> Option<String> {
 fn build_row_model(state: &AppState, row_idx: usize) -> ModelRc<KeycapData> {
     let rows = all_rows();
     let row = rows[row_idx];
+    let is_phonetic = state.doc.engine == LayoutEngineKind::Phonetic;
     let is_altgr = matches!(state.active_layer, KeyLayer::AltGr | KeyLayer::ShiftAltGr);
     let is_shift = matches!(state.active_layer, KeyLayer::Shift | KeyLayer::ShiftAltGr);
 
     let items: Vec<KeycapData> = row
         .iter()
         .map(|k| {
-            let mapping = state.doc.keymap.get(k.code);
+            let mapping = if is_phonetic {
+                None
+            } else {
+                state.doc.keymap.get(k.code)
+            };
             let primary_glyph = mapping
                 .map(|m| {
                     let raw = if is_altgr { &m.altgr } else { &m.normal };
@@ -265,16 +304,95 @@ fn build_row_model(state: &AppState, row_idx: usize) -> ModelRc<KeycapData> {
                 hint_normal: SharedString::from(hint_normal),
                 hint_shift: SharedString::from(hint_shift),
                 hint_alt: SharedString::from(hint_alt),
-                is_selected: state.selected_key.as_deref() == Some(k.code),
+                is_selected: !is_phonetic && state.selected_key.as_deref() == Some(k.code),
                 is_pressed: state.pressed_keys.contains(k.code),
-                is_link_key: state.doc.behaviors.link_key == k.code,
-                is_altgr_active: k.code == "AltRight" && is_altgr,
-                is_shift_active: (k.code == "ShiftLeft" || k.code == "ShiftRight") && is_shift,
+                is_link_key: !is_phonetic && state.doc.behaviors.link_key == k.code,
+                is_altgr_active: !is_phonetic && k.code == "AltRight" && is_altgr,
+                is_shift_active: !is_phonetic
+                    && (k.code == "ShiftLeft" || k.code == "ShiftRight")
+                    && is_shift,
             }
         })
         .collect();
 
     ModelRc::new(VecModel::from(items))
+}
+
+fn build_phonetic_rule_items(doc: &LayoutDocument) -> Vec<PhoneticRuleItem> {
+    let rules = &doc.phonetic.rules;
+    let chained: HashSet<usize> = find_chained(rules).into_iter().collect();
+    let redundant: HashSet<usize> = find_redundant(rules).into_iter().collect();
+    let duplicates: HashSet<usize> = find_duplicate_patterns(rules).into_iter().collect();
+
+    rules
+        .iter()
+        .enumerate()
+        .map(|(idx, r)| {
+            let mut tags: Vec<String> = Vec::new();
+            let mut is_error = false;
+            if !r.enabled {
+                tags.push("disabled".to_string());
+            } else {
+                if r.pattern.is_empty() {
+                    tags.push("empty pattern".to_string());
+                } else if let Some(err) = pattern_compile_error(&r.pattern) {
+                    is_error = true;
+                    let mode_note = if doc.phonetic.single_pass {
+                        "escaped literal"
+                    } else {
+                        "literal fallback"
+                    };
+                    tags.push(format!("invalid regex ({mode_note}): {err}"));
+                }
+                if has_backslash_group_ref(&r.replacement) {
+                    tags.push("use $1".to_string());
+                }
+                if duplicates.contains(&idx) {
+                    tags.push("duplicate".to_string());
+                }
+                if chained.contains(&idx) {
+                    tags.push("chained".to_string());
+                }
+                if redundant.contains(&idx) {
+                    tags.push("redundant".to_string());
+                }
+            }
+            PhoneticRuleItem {
+                index: idx as i32,
+                pattern: SharedString::from(r.pattern.as_str()),
+                replacement: SharedString::from(r.replacement.as_str()),
+                comment: SharedString::from(r.comment.as_str()),
+                enabled: r.enabled,
+                warning: SharedString::from(tags.join(" · ")),
+                is_error,
+            }
+        })
+        .collect()
+}
+
+fn update_tester_ui(window: &MainWindow, state: &AppState) {
+    let input = window.get_phonetic_tester_input().to_string();
+    if input.is_empty() {
+        window.set_phonetic_tester_output(SharedString::default());
+        window.set_phonetic_tester_trace(SharedString::default());
+        return;
+    }
+    let engine = PhoneticEngine::new(&state.doc.phonetic);
+    let out = engine.translate(&input);
+    let trace = apply_tester(&state.doc.phonetic.rules, &input)
+        .into_iter()
+        .map(|s| format!("#{}: {} → {}", s.index + 1, s.before, s.after))
+        .collect::<Vec<_>>()
+        .join("\n");
+    window.set_phonetic_tester_output(SharedString::from(out));
+    window.set_phonetic_tester_trace(SharedString::from(trace));
+}
+
+fn format_codepoints(s: &str) -> String {
+    s.chars()
+        .map(|c| format!("U+{:04X}", c as u32))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn sync_all_ui(window: &MainWindow, state: &AppState) {
@@ -291,6 +409,11 @@ fn sync_all_ui(window: &MainWindow, state: &AppState) {
                     .unwrap_or(false)
         })
         .count() as i32;
+    window.set_layout_kind(if state.doc.engine == LayoutEngineKind::Phonetic {
+        1
+    } else {
+        0
+    });
     window.set_active_layer(index_from_layer(state.active_layer));
     window.set_mapped_key_count(mapped_count);
     window.set_row0(build_row_model(state, 0));
@@ -408,6 +531,27 @@ fn sync_all_ui(window: &MainWindow, state: &AppState) {
         })
         .collect();
     window.set_sequences(ModelRc::new(VecModel::from(seq_items)));
+
+    // Phonetic fields & rules
+    window.set_phonetic_single_pass(state.doc.phonetic.single_pass);
+    window.set_phonetic_macro_translate(state.doc.phonetic.macro_translate);
+    window.set_phonetic_ignore_chars(SharedString::from(state.doc.phonetic.ignore_chars.join("")));
+    window.set_phonetic_non_joiner_chars(SharedString::from(
+        state.doc.phonetic.non_joiner_chars.join(""),
+    ));
+    window.set_phonetic_blocked_keys(SharedString::from(
+        state.doc.phonetic.blocked_keys.join(", "),
+    ));
+    window.set_phonetic_dictionary_id(SharedString::from(
+        state.doc.phonetic.dictionary_id.as_str(),
+    ));
+    window.set_phonetic_reverse_map_id(SharedString::from(
+        state.doc.phonetic.reverse_map_id.as_str(),
+    ));
+    window.set_phonetic_rules(ModelRc::new(VecModel::from(build_phonetic_rule_items(
+        &state.doc,
+    ))));
+    update_tester_ui(window, state);
 }
 
 fn main() -> Result<(), slint::PlatformError> {
@@ -434,12 +578,13 @@ fn main() -> Result<(), slint::PlatformError> {
             if let Some(preset) = list_presets().into_iter().find(|p| p.name == name.as_str()) {
                 if let Ok(doc) = load_preset(preset.id) {
                     let mut s = st.borrow_mut();
-                    s.doc = doc.clone();
-                    s.simulator.update_document(doc);
-                    s.simulator.clear();
+                    s.doc = doc;
+                    s.engine = rebuild_engine_for_doc(&s.doc);
                     s.selected_key = None;
                     if let Some(win) = w.upgrade() {
                         win.set_preview_text(SharedString::default());
+                        win.set_phonetic_raw_buffer(SharedString::default());
+                        win.set_last_codepoint(SharedString::default());
                         sync_all_ui(&win, &s);
                     }
                 }
@@ -462,12 +607,13 @@ fn main() -> Result<(), slint::PlatformError> {
                 comment: String::new(),
                 enabled: true,
             });
-            s.doc = doc.clone();
-            s.simulator.update_document(doc);
-            s.simulator.clear();
+            s.doc = doc;
+            s.engine = rebuild_engine_for_doc(&s.doc);
             s.selected_key = None;
             if let Some(win) = w.upgrade() {
                 win.set_preview_text(SharedString::default());
+                win.set_phonetic_raw_buffer(SharedString::default());
+                win.set_last_codepoint(SharedString::default());
                 win.set_sequence_search_query(SharedString::from(""));
                 win.set_active_advanced_tab(0);
                 sync_all_ui(&win, &s);
@@ -487,12 +633,13 @@ fn main() -> Result<(), slint::PlatformError> {
                 if let Ok(content) = std::fs::read_to_string(path) {
                     if let Ok(doc) = parse_any_layout_json(&content) {
                         let mut s = st.borrow_mut();
-                        s.doc = doc.clone();
-                        s.simulator.update_document(doc);
-                        s.simulator.clear();
+                        s.doc = doc;
+                        s.engine = rebuild_engine_for_doc(&s.doc);
                         s.selected_key = None;
                         if let Some(win) = w.upgrade() {
                             win.set_preview_text(SharedString::default());
+                            win.set_phonetic_raw_buffer(SharedString::default());
+                            win.set_last_codepoint(SharedString::default());
                             sync_all_ui(&win, &s);
                         }
                     }
@@ -727,7 +874,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 } else if layer == KeyLayer::ShiftAltGr {
                     entry.link_shift = val.to_string();
                 }
-                s.simulator.update_document(s.doc.clone());
+                s.sync_fixed_doc();
             }
             if let Some(win) = w.upgrade() {
                 sync_all_ui(&win, &s);
@@ -742,7 +889,7 @@ fn main() -> Result<(), slint::PlatformError> {
             let mut s = st.borrow_mut();
             if let Some(code) = s.selected_key.clone() {
                 s.doc.keymap.remove(&code);
-                s.simulator.update_document(s.doc.clone());
+                s.sync_fixed_doc();
             }
             if let Some(win) = w.upgrade() {
                 sync_all_ui(&win, &s);
@@ -775,7 +922,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 let mut current = entry.get(layer).to_string();
                 current.push_str(ch.as_str());
                 entry.set(layer, current);
-                s.simulator.update_document(s.doc.clone());
+                s.sync_fixed_doc();
             }
             sync_all_ui(&win, &s);
         });
@@ -795,7 +942,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 comment: String::new(),
                 enabled: true,
             });
-            s.simulator.update_document(s.doc.clone());
+            s.sync_fixed_doc();
             if let Some(win) = w.upgrade() {
                 win.set_sequence_search_query(SharedString::from(""));
                 sync_all_ui(&win, &s);
@@ -832,7 +979,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     seq.keys = parse_sequence_input(input_text.as_str());
                     seq.pattern.clear();
                 }
-                s.simulator.update_document(s.doc.clone());
+                s.sync_fixed_doc();
             }
             if let Some(win) = w.upgrade() {
                 if regex_toggled {
@@ -850,7 +997,7 @@ fn main() -> Result<(), slint::PlatformError> {
             let i = idx as usize;
             if i < s.doc.sequences.len() {
                 s.doc.sequences.remove(i);
-                s.simulator.update_document(s.doc.clone());
+                s.sync_fixed_doc();
             }
             if let Some(win) = w.upgrade() {
                 sync_all_ui(&win, &s);
@@ -866,7 +1013,7 @@ fn main() -> Result<(), slint::PlatformError> {
             let normalized = normalize_custom_link_key(raw_val.as_str());
             let mut s = st.borrow_mut();
             s.doc.behaviors.link_key = normalized.clone();
-            s.simulator.update_document(s.doc.clone());
+            s.sync_fixed_doc();
             if let Some(win) = w.upgrade() {
                 let link_ui_val = if normalized.is_empty() { "None" } else { normalized.as_str() };
                 win.set_link_key_code(SharedString::from(link_ui_val));
@@ -886,7 +1033,7 @@ fn main() -> Result<(), slint::PlatformError> {
             let normalized = normalize_custom_link_key(raw_val.as_str());
             let mut s = st.borrow_mut();
             s.doc.behaviors.link_key = normalized;
-            s.simulator.update_document(s.doc.clone());
+            s.sync_fixed_doc();
             if let Some(win) = w.upgrade() {
                 sync_all_ui(&win, &s);
             }
@@ -900,7 +1047,7 @@ fn main() -> Result<(), slint::PlatformError> {
             let mut s = st.borrow_mut();
             if let Some(code) = find_hasanta_key_code(&s.doc) {
                 s.doc.behaviors.link_key = code;
-                s.simulator.update_document(s.doc.clone());
+                s.sync_fixed_doc();
                 if let Some(win) = w.upgrade() {
                     sync_all_ui(&win, &s);
                 }
@@ -919,7 +1066,7 @@ fn main() -> Result<(), slint::PlatformError> {
             s.doc.behaviors.vowel_composition = win.get_rule_vowel_composition();
             s.doc.behaviors.reph_rule = win.get_rule_reph();
             s.doc.behaviors.chandrabindu_fix = win.get_rule_chandrabindu();
-            s.simulator.update_document(s.doc.clone());
+            s.sync_fixed_doc();
             sync_all_ui(&win, &s);
         });
     }
@@ -937,7 +1084,7 @@ fn main() -> Result<(), slint::PlatformError> {
             s.doc.trigger_keys.au_kaar = normalize_sequence_token(win.get_trig_au_kaar().as_str());
             s.doc.trigger_keys.reph = normalize_sequence_token(win.get_trig_reph().as_str());
             s.doc.trigger_keys.hasanta = normalize_sequence_token(win.get_trig_hasanta().as_str());
-            s.simulator.update_document(s.doc.clone());
+            s.sync_fixed_doc();
         });
     }
 
@@ -951,7 +1098,205 @@ fn main() -> Result<(), slint::PlatformError> {
             s.doc.meta.version = win.get_meta_version().to_string();
             s.doc.meta.developer = win.get_meta_developer().to_string();
             s.doc.meta.comment = win.get_meta_comment().to_string();
+            s.sync_fixed_doc();
             sync_all_ui(&win, &s);
+        });
+    }
+
+    // Phonetic mode switcher & builder callbacks
+    {
+        let w = window.as_weak();
+        let st = state.clone();
+        window.on_layout_kind_changed(move |kind| {
+            let mut s = st.borrow_mut();
+            s.doc.engine = if kind == 1 {
+                LayoutEngineKind::Phonetic
+            } else {
+                LayoutEngineKind::Fixed
+            };
+            s.engine = rebuild_engine_for_doc(&s.doc);
+            if let Some(win) = w.upgrade() {
+                win.set_preview_text(SharedString::default());
+                win.set_phonetic_raw_buffer(SharedString::default());
+                win.set_last_codepoint(SharedString::default());
+                win.set_link_armed(false);
+                sync_all_ui(&win, &s);
+            }
+        });
+    }
+
+    {
+        let w = window.as_weak();
+        let st = state.clone();
+        window.on_add_phonetic_rule(move || {
+            let mut s = st.borrow_mut();
+            s.doc.phonetic.rules.push(PhoneticRule::default());
+            s.sync_phonetic_config();
+            if let Some(win) = w.upgrade() {
+                sync_all_ui(&win, &s);
+            }
+        });
+    }
+
+    {
+        let w = window.as_weak();
+        let st = state.clone();
+        window.on_update_phonetic_rule(move |idx, pat, rep, comment, enabled| {
+            let mut s = st.borrow_mut();
+            if let Some(rule) = s.doc.phonetic.rules.get_mut(idx as usize) {
+                rule.pattern = pat.to_string();
+                rule.replacement = rep.to_string();
+                rule.comment = comment.to_string();
+                rule.enabled = enabled;
+                s.sync_phonetic_config();
+            }
+            if let Some(win) = w.upgrade() {
+                if let ActiveEngine::Phonetic(session) = &s.engine {
+                    win.set_preview_text(SharedString::from(session.text()));
+                }
+                sync_all_ui(&win, &s);
+            }
+        });
+    }
+
+    {
+        let w = window.as_weak();
+        let st = state.clone();
+        window.on_delete_phonetic_rule(move |idx| {
+            let mut s = st.borrow_mut();
+            let i = idx as usize;
+            if i < s.doc.phonetic.rules.len() {
+                s.doc.phonetic.rules.remove(i);
+                s.sync_phonetic_config();
+            }
+            if let Some(win) = w.upgrade() {
+                if let ActiveEngine::Phonetic(session) = &s.engine {
+                    win.set_preview_text(SharedString::from(session.text()));
+                }
+                sync_all_ui(&win, &s);
+            }
+        });
+    }
+
+    {
+        let w = window.as_weak();
+        let st = state.clone();
+        window.on_move_phonetic_rule(move |idx, delta| {
+            let mut s = st.borrow_mut();
+            let i = idx as isize;
+            let j = i + delta as isize;
+            let len = s.doc.phonetic.rules.len() as isize;
+            if i >= 0 && j >= 0 && i < len && j < len {
+                s.doc.phonetic.rules.swap(i as usize, j as usize);
+                s.sync_phonetic_config();
+            }
+            if let Some(win) = w.upgrade() {
+                if let ActiveEngine::Phonetic(session) = &s.engine {
+                    win.set_preview_text(SharedString::from(session.text()));
+                }
+                sync_all_ui(&win, &s);
+            }
+        });
+    }
+
+    {
+        let w = window.as_weak();
+        let st = state.clone();
+        window.on_update_phonetic_settings(move || {
+            let Some(win) = w.upgrade() else { return };
+            let mut s = st.borrow_mut();
+            s.doc.phonetic.single_pass = win.get_phonetic_single_pass();
+            s.doc.phonetic.macro_translate = win.get_phonetic_macro_translate();
+            s.doc.phonetic.ignore_chars = win
+                .get_phonetic_ignore_chars()
+                .as_str()
+                .chars()
+                .map(|c| c.to_string())
+                .collect();
+            s.doc.phonetic.non_joiner_chars = win
+                .get_phonetic_non_joiner_chars()
+                .as_str()
+                .chars()
+                .map(|c| c.to_string())
+                .collect();
+            s.doc.phonetic.blocked_keys = win
+                .get_phonetic_blocked_keys()
+                .as_str()
+                .split(',')
+                .map(|item| item.trim().to_string())
+                .filter(|item| !item.is_empty())
+                .collect();
+            s.doc.phonetic.dictionary_id = win.get_phonetic_dictionary_id().to_string();
+            s.doc.phonetic.reverse_map_id = win.get_phonetic_reverse_map_id().to_string();
+            s.sync_phonetic_config();
+            if let ActiveEngine::Phonetic(session) = &s.engine {
+                win.set_preview_text(SharedString::from(session.text()));
+            }
+            sync_all_ui(&win, &s);
+        });
+    }
+
+    {
+        let w = window.as_weak();
+        let st = state.clone();
+        window.on_sort_phonetic_by_pattern_length(move |desc| {
+            let mut s = st.borrow_mut();
+            sort_by_length(&mut s.doc.phonetic.rules, LengthColumn::Pattern, desc);
+            s.sync_phonetic_config();
+            if let Some(win) = w.upgrade() {
+                sync_all_ui(&win, &s);
+            }
+        });
+    }
+
+    {
+        let w = window.as_weak();
+        let st = state.clone();
+        window.on_sort_phonetic_by_replacement_length(move |desc| {
+            let mut s = st.borrow_mut();
+            sort_by_length(&mut s.doc.phonetic.rules, LengthColumn::Replacement, desc);
+            s.sync_phonetic_config();
+            if let Some(win) = w.upgrade() {
+                sync_all_ui(&win, &s);
+            }
+        });
+    }
+
+    {
+        let w = window.as_weak();
+        let st = state.clone();
+        window.on_sort_phonetic_chains(move || {
+            let mut s = st.borrow_mut();
+            sort_chains(&mut s.doc.phonetic.rules);
+            s.sync_phonetic_config();
+            if let Some(win) = w.upgrade() {
+                sync_all_ui(&win, &s);
+            }
+        });
+    }
+
+    {
+        let w = window.as_weak();
+        let st = state.clone();
+        window.on_swap_phonetic_keys_values(move || {
+            let mut s = st.borrow_mut();
+            swap_keys_values(&mut s.doc.phonetic.rules);
+            s.sync_phonetic_config();
+            if let Some(win) = w.upgrade() {
+                sync_all_ui(&win, &s);
+            }
+        });
+    }
+
+    {
+        let w = window.as_weak();
+        let st = state.clone();
+        window.on_run_phonetic_tester(move |val| {
+            let s = st.borrow();
+            if let Some(win) = w.upgrade() {
+                win.set_phonetic_tester_input(val);
+                update_tester_ui(&win, &s);
+            }
         });
     }
 
@@ -960,19 +1305,42 @@ fn main() -> Result<(), slint::PlatformError> {
         let w = window.as_weak();
         let st = state.clone();
         window.on_preview_key_pressed(move |key_or_text, shift, altgr| {
-            let code = if key_or_text == "Backspace" || key_or_text == "Enter" {
-                key_or_text.as_str()
-            } else if let Some(c) = key_code_from_char(key_or_text.as_str()) {
-                c
-            } else {
-                return;
-            };
             let mut s = st.borrow_mut();
-            let step = s.simulator.process_key(code, shift, altgr);
-            if let Some(win) = w.upgrade() {
-                win.set_preview_text(SharedString::from(step.text));
-                win.set_last_codepoint(SharedString::from(step.codepoints));
-                win.set_link_armed(step.link_armed);
+            match &mut s.engine {
+                ActiveEngine::Fixed(sim) => {
+                    let code = if key_or_text == "Backspace" || key_or_text == "Enter" {
+                        key_or_text.as_str()
+                    } else if let Some(c) = key_code_from_char(key_or_text.as_str()) {
+                        c
+                    } else {
+                        return;
+                    };
+                    let step = sim.process_key(code, shift, altgr);
+                    if let Some(win) = w.upgrade() {
+                        win.set_preview_text(SharedString::from(step.text));
+                        win.set_last_codepoint(SharedString::from(step.codepoints));
+                        win.set_link_armed(step.link_armed);
+                    }
+                }
+                ActiveEngine::Phonetic(session) => {
+                    let out = match key_or_text.as_str() {
+                        "Backspace" => session.backspace(),
+                        "Enter" => session.newline(),
+                        other => session.key_text(other),
+                    };
+                    let raw = session.raw_buffer().to_string();
+                    let cp = out
+                        .chars()
+                        .last()
+                        .map(|c| format_codepoints(&c.to_string()))
+                        .unwrap_or_default();
+                    if let Some(win) = w.upgrade() {
+                        win.set_preview_text(SharedString::from(out));
+                        win.set_phonetic_raw_buffer(SharedString::from(raw));
+                        win.set_last_codepoint(SharedString::from(cp));
+                        win.set_link_armed(false);
+                    }
+                }
             }
         });
     }
@@ -982,10 +1350,12 @@ fn main() -> Result<(), slint::PlatformError> {
         let st = state.clone();
         window.on_preview_edited(move |txt| {
             let mut s = st.borrow_mut();
-            s.simulator.sync_text(txt.as_str());
-            if let Some(win) = w.upgrade() {
-                win.set_last_codepoint(SharedString::default());
-                win.set_link_armed(false);
+            if let ActiveEngine::Fixed(sim) = &mut s.engine {
+                sim.sync_text(txt.as_str());
+                if let Some(win) = w.upgrade() {
+                    win.set_last_codepoint(SharedString::default());
+                    win.set_link_armed(false);
+                }
             }
         });
     }
@@ -995,9 +1365,10 @@ fn main() -> Result<(), slint::PlatformError> {
         let st = state.clone();
         window.on_clear_preview(move || {
             let mut s = st.borrow_mut();
-            s.simulator.clear();
+            s.clear_engine();
             if let Some(win) = w.upgrade() {
                 win.set_preview_text(SharedString::default());
+                win.set_phonetic_raw_buffer(SharedString::default());
                 win.set_last_codepoint(SharedString::default());
                 win.set_link_armed(false);
             }

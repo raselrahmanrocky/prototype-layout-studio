@@ -6,6 +6,8 @@ export component LivePreview inherits Rectangle {
     in property <string> last-codepoint: "";
     in property <bool> link-armed: false;
     in property <string> active-rules-label: "";
+    in property <bool> phonetic-mode: false;
+    in property <string> raw-buffer: "";
     in-out property <bool> is-open: true;
     private property <bool> editor-focused: false;
 
@@ -44,7 +46,7 @@ export component LivePreview inherits Rectangle {
                     border-radius: 5px;
                     border-width: 1px;
                     border-color: AppTheme.border-subtle;
-                    background: preview-toggle-touch.has-hover ? AppTheme.bg-hover : AppTheme.bg-card;
+                    background: preview-toggle-touch.has-hover ? AppTheme.bg-subtle : AppTheme.bg-card;
 
                     preview-toggle-touch := TouchArea {
                         mouse-cursor: pointer;
@@ -93,6 +95,7 @@ export component LivePreview inherits Rectangle {
             background: AppTheme.bg-subtle;
 
             preview-edit := TextEdit {
+                visible: !root.phonetic-mode;
                 x: 2px;
                 y: 2px;
                 width: parent.width - 4px;
@@ -101,14 +104,64 @@ export component LivePreview inherits Rectangle {
                 font-size: 18px;
                 wrap: word-wrap;
                 edited(txt) => {
-                    root.preview-edited(txt);
+                    if (!root.phonetic-mode) {
+                        root.preview-edited(txt);
+                    }
                 }
                 changed has-focus => {
-                    root.editor-focused = self.has-focus;
+                    if (!root.phonetic-mode) {
+                        root.editor-focused = self.has-focus;
+                    }
                 }
             }
 
-            if root.preview-text == "" : Text {
+            if root.phonetic-mode : FocusScope {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                focus-on-click: true;
+
+                changed has-focus => {
+                    root.editor-focused = self.has-focus;
+                }
+
+                key-pressed(event) => {
+                    if (event.text == Key.Backspace) {
+                        root.preview-key-pressed("Backspace", false, false);
+                        return accept;
+                    }
+                    if (event.text == Key.Return) {
+                        root.preview-key-pressed("Enter", false, false);
+                        return accept;
+                    }
+                    if (event.text == " ") {
+                        root.preview-key-pressed(" ", false, false);
+                        return accept;
+                    }
+                    if (!event.modifiers.control && !event.modifiers.meta && event.text != "") {
+                        root.preview-key-pressed(event.text, event.modifiers.shift, event.modifiers.alt);
+                        return accept;
+                    }
+                    reject
+                }
+
+                Text {
+                    x: 10px;
+                    y: 8px;
+                    width: parent.width - 20px;
+                    height: parent.height - 16px;
+                    text: root.preview-text == ""
+                        ? "Click here and type Latin keys to test phonetic rules in real time..."
+                        : root.preview-text;
+                    font-family: "Kalpurush";
+                    font-size: root.preview-text == "" ? 12px : 18px;
+                    color: root.preview-text == "" ? AppTheme.text-secondary : AppTheme.text-primary;
+                    wrap: word-wrap;
+                }
+            }
+
+            if !root.phonetic-mode && root.preview-text == "" : Text {
                 x: 12px;
                 y: 10px;
                 width: parent.width - 24px;
@@ -119,5 +172,21 @@ export component LivePreview inherits Rectangle {
                 wrap: word-wrap;
             }
         }
+
+        if root.is-open && root.phonetic-mode : HorizontalLayout {
+            spacing: 8px;
+            Text {
+                horizontal-stretch: 1;
+                text: "Buffer: " + (root.raw-buffer == "" ? "—" : root.raw-buffer);
+                font-size: 11px;
+                color: AppTheme.text-secondary;
+            }
+            if root.last-codepoint != "" : Text {
+                text: root.last-codepoint;
+                font-size: 11px;
+                color: AppTheme.text-secondary;
+            }
+        }
     }
 }
+

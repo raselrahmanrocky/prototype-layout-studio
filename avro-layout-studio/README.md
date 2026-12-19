@@ -2,6 +2,23 @@
 
 Standalone, cross-platform Dual-Mode Bangla Keyboard Layout Studio & Viewer built with **100% Pure Rust** and **Slint** (`renderer-skia`).
 
+## Phonetic Mode (v2 Schema)
+
+Switch between **Fixed** and **Phonetic** layouts in the toolbar, or load either bundled phonetic preset:
+- **Avro Phonetic (Custom)** (`assets/presets/avro_phonetic_custom.json`) — 249 rules converted from decrypted Nms Kontho JSON (`\1`–`\9` → `$1`–`$9`), preserving original rule order, metadata, `ignore_chars`, `non_joiner_chars`, `blocked_keys`, dictionary, and reverse map IDs.
+- **Avro Phonetic Demo** (`assets/presets/avro_phonetic_demo.json`) — compact starter ruleset demonstrating digraphs, conjuncts with `$1`, lookbehind punctuation, ignore placeholder, and a chained pair.
+
+- **Ordered rules**: Stored as an ordered `Vec<PhoneticRule>` (duplicates allowed), separate from fixed-mode `sequences`.
+- **Replacement syntax**: Use `$1`–`$9`, `${1}`, and `$$` (literal `$`) in replacements. Pattern backreferences like `(.)\1` keep `\1` syntax.
+- **Normal vs. Single-Pass**:
+  - *Normal mode*: Applies enabled rules sequentially over the active raw word buffer.
+  - *Single-Pass mode*: Pre-applies rules whose replacement contains group references (`$1`–`$9` / `${1}`), then combines remaining rules into a single alternation sorted by descending character length so outputs are never re-processed by later rules.
+- **Live buffer & ignore characters**: Tracks the active word buffer separately from committed text, strips configured `ignore_chars` after translation, and shows live Unicode codepoint readouts.
+- **Builder tools**: Sort by pattern/replacement length, sort rule chains, swap keys/values, inspect per-row diagnostics (disabled, empty, invalid regex, `\1` warning, duplicate, chained, redundant), and trace rules step by step in the embedded tester.
+- **Validation**: Schema v1 JSON documents automatically load as `fixed`; schema v2 supports both `fixed` and `phonetic`. Invalid regex patterns warn and fall back to literal matching at runtime; `ignore_chars` and `non_joiner_chars` must contain single characters.
+- **Macro translate**: `macro_translate` is preserved in the schema and marked experimental (inactive in v1 word-level engine).
+- **Kontho files**: Decrypted Kontho JSON files can be opened directly in the web app (with `\1`–`\9` converted to `$1`–`$9`); encrypted binary `.nmsLayout` import/export and password decryption remain deferred in v1.
+
 ## Build & Test
 
 ```bash
@@ -9,3 +26,4 @@ cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run -p layout-ui
 ```
+

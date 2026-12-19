@@ -153,21 +153,67 @@ impl Default for KeySequence {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum LayoutEngineKind {
+    #[default]
+    Fixed,
+    Phonetic,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PhoneticRule {
+    pub pattern: String,
+    pub replacement: String,
+    pub comment: String,
+    pub enabled: bool,
+}
+
+impl Default for PhoneticRule {
+    fn default() -> Self {
+        Self {
+            pattern: String::new(),
+            replacement: String::new(),
+            comment: String::new(),
+            enabled: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct PhoneticConfig {
+    pub single_pass: bool,
+    pub macro_translate: bool,
+    pub ignore_chars: Vec<String>,
+    pub non_joiner_chars: Vec<String>,
+    pub blocked_keys: Vec<String>,
+    pub dictionary_id: String,
+    pub reverse_map_id: String,
+    pub rules: Vec<PhoneticRule>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LayoutDocument {
     pub schema_version: u32,
+    #[serde(default)]
+    pub engine: LayoutEngineKind,
     pub meta: LayoutMeta,
     pub behaviors: LayoutBehaviors,
     pub trigger_keys: TriggerKeys,
     pub keymap: BTreeMap<String, KeyMapping>,
     pub sequences: Vec<KeySequence>,
+    #[serde(default)]
+    pub phonetic: PhoneticConfig,
 }
 
 impl Default for LayoutDocument {
     fn default() -> Self {
         Self {
-            schema_version: 1,
+            schema_version: 2,
+            engine: LayoutEngineKind::Fixed,
             meta: LayoutMeta {
                 id: "untitled-layout".to_string(),
                 name: "Untitled Layout".to_string(),
@@ -179,6 +225,7 @@ impl Default for LayoutDocument {
             trigger_keys: TriggerKeys::default(),
             keymap: BTreeMap::new(),
             sequences: Vec::new(),
+            phonetic: PhoneticConfig::default(),
         }
     }
 }
@@ -186,7 +233,8 @@ impl Default for LayoutDocument {
 impl LayoutDocument {
     pub fn blank() -> Self {
         Self {
-            schema_version: 1,
+            schema_version: 2,
+            engine: LayoutEngineKind::Fixed,
             meta: LayoutMeta {
                 id: "new-custom-layout".to_string(),
                 name: String::new(),
@@ -198,6 +246,7 @@ impl LayoutDocument {
             trigger_keys: TriggerKeys::default(),
             keymap: BTreeMap::new(),
             sequences: Vec::new(),
+            phonetic: PhoneticConfig::default(),
         }
     }
 
@@ -216,7 +265,13 @@ impl LayoutDocument {
 
     pub fn from_json_str(json: &str) -> Result<Self, serde_json::Error> {
         let mut doc: Self = serde_json::from_str(json)?;
-        doc.normalize_unified_layers();
+        if doc.schema_version < 2 {
+            doc.engine = LayoutEngineKind::Fixed;
+            doc.phonetic = PhoneticConfig::default();
+        }
+        if doc.engine == LayoutEngineKind::Fixed {
+            doc.normalize_unified_layers();
+        }
         Ok(doc)
     }
 
@@ -224,3 +279,58 @@ impl LayoutDocument {
         serde_json::to_string_pretty(self)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_v1_json_loads_as_fixed() {
+        let legacy = r#"{
+            "schema_version": 1,
+            "meta": { "id": "old", "name": "Old Fixed", "version": "1.0.0", "developer": "", "comment": "" },
+            "behaviors": {},
+            "trigger_keys": {},
+            "keymap": {},
+            "sequences": []
+        }"#;
+        let doc = LayoutDocument::from_json_str(legacy).expect("parse v1");
+        assert_eq!(doc.engine, LayoutEngineKind::Fixed);
+        assert!(doc.phonetic.rules.is_empty());
+    }
+
+    #[test]
+    fn phonetic_json_preserves_order_and_duplicates() {
+        let mut doc = LayoutDocument::default();
+        doc.engine = LayoutEngineKind::Phonetic;
+        doc.phonetic.rules = vec![
+            PhoneticRule {
+                pattern: "a".to_string(),
+                replacement: "া".to_string(),
+                comment: "first".to_string(),
+                enabled: true,
+            },
+            PhoneticRule {
+                pattern: "r".to_string(),
+                replacement: "র".to_string(),
+                comment: "".to_string(),
+                enabled: true,
+            },
+            PhoneticRule {
+                pattern: "a".to_string(),
+                replacement: "অ".to_string(),
+                comment: "dup".to_string(),
+                enabled: false,
+            },
+        ];
+        let json = doc.to_json_pretty().expect("serialize");
+        let parsed = LayoutDocument::from_json_str(&json).expect("deserialize");
+        assert_eq!(parsed.schema_version, 2);
+        assert_eq!(parsed.engine, LayoutEngineKind::Phonetic);
+        assert_eq!(parsed.phonetic.rules.len(), 3);
+        assert_eq!(parsed.phonetic.rules[0].replacement, "া");
+        assert_eq!(parsed.phonetic.rules[2].pattern, "a");
+        assert!(!parsed.phonetic.rules[2].enabled);
+    }
+}
+

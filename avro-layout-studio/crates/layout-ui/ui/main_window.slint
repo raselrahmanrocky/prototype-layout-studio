@@ -5,8 +5,9 @@ import { KeyboardGrid } from "keyboard_grid.slint";
 import { AdvancedPanel, SequenceItem } from "advanced_panel.slint";
 import { EditorSidebar } from "editor_sidebar.slint";
 import { LivePreview } from "live_preview.slint";
+import { PhoneticPanel, PhoneticRuleItem } from "phonetic_panel.slint";
 
-export { AppTheme, KeycapData, SequenceItem }
+export { AppTheme, KeycapData, SequenceItem, PhoneticRuleItem }
 
 export component MainWindow inherits Window {
     title: "Avro Layout Studio";
@@ -18,6 +19,7 @@ export component MainWindow inherits Window {
     background: AppTheme.bg-window;
 
     in-out property <bool> editor-mode: true;
+    in-out property <int> layout-kind: 0; // 0 fixed, 1 phonetic
     in-out property <int> active-layer: 0; // 0..3
     in property <int> mapped-key-count: 0;
     in-out property <string> selected-preset-name: "National (Jatiya)";
@@ -71,6 +73,19 @@ export component MainWindow inherits Window {
     in property <string> last-codepoint: "";
     in property <bool> link-armed: false;
     in property <string> active-rules-label: "";
+    in property <string> phonetic-raw-buffer: "";
+
+    in property <[PhoneticRuleItem]> phonetic-rules: [];
+    in-out property <bool> phonetic-single-pass: false;
+    in-out property <bool> phonetic-macro-translate: false;
+    in-out property <string> phonetic-ignore-chars: "";
+    in-out property <string> phonetic-non-joiner-chars: "";
+    in-out property <string> phonetic-blocked-keys: "";
+    in-out property <string> phonetic-dictionary-id: "";
+    in-out property <string> phonetic-reverse-map-id: "";
+    in-out property <string> phonetic-tester-input: "";
+    in property <string> phonetic-tester-output: "";
+    in property <string> phonetic-tester-trace: "";
 
     callback new-blank-layout();
     callback preset-selected(string);
@@ -101,6 +116,18 @@ export component MainWindow inherits Window {
     callback preview-edited(string);
     callback clear-preview();
     callback copy-preview();
+
+    callback layout-kind-changed(int);
+    callback add-phonetic-rule();
+    callback update-phonetic-rule(int, string, string, string, bool);
+    callback delete-phonetic-rule(int);
+    callback move-phonetic-rule(int, int);
+    callback update-phonetic-settings();
+    callback sort-phonetic-by-pattern-length(bool);
+    callback sort-phonetic-by-replacement-length(bool);
+    callback sort-phonetic-chains();
+    callback swap-phonetic-keys-values();
+    callback run-phonetic-tester(string);
 
     property <bool> is-wide: root.width >= 1040px;
 
@@ -198,6 +225,22 @@ export component MainWindow inherits Window {
                     HorizontalLayout {
                         spacing: 6px;
                         Button {
+                            text: "Fixed";
+                            primary: root.layout-kind == 0;
+                            clicked => {
+                                root.layout-kind = 0;
+                                root.layout-kind-changed(0);
+                            }
+                        }
+                        Button {
+                            text: "Phonetic";
+                            primary: root.layout-kind == 1;
+                            clicked => {
+                                root.layout-kind = 1;
+                                root.layout-kind-changed(1);
+                            }
+                        }
+                        Button {
                             text: root.editor-mode ? "Editor Mode" : "Viewer Mode";
                             primary: root.editor-mode;
                             clicked => { root.editor-mode = !root.editor-mode; }
@@ -224,6 +267,7 @@ export component MainWindow inherits Window {
                 KeyboardGrid {
                     active-layer: root.active-layer;
                     mapped-key-count: root.mapped-key-count;
+                    phonetic-mode: root.layout-kind == 1;
                     row0: root.row0;
                     row1: root.row1;
                     row2: root.row2;
@@ -233,7 +277,7 @@ export component MainWindow inherits Window {
                     cycle-layer => { root.cycle-layer(); }
                 }
 
-                if !root.editor-mode : Rectangle {
+                if root.layout-kind == 0 && !root.editor-mode : Rectangle {
                     background: AppTheme.bg-card;
                     border-radius: 8px;
                     border-width: 1px;
@@ -253,7 +297,7 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                if root.editor-mode : AdvancedPanel {
+                if root.layout-kind == 0 && root.editor-mode : AdvancedPanel {
                     active-tab <=> root.active-advanced-tab;
                     sequences: root.sequences;
                     sequence-search-query <=> root.sequence-search-query;
@@ -295,13 +339,28 @@ export component MainWindow inherits Window {
                     update-metadata => { root.update-metadata(); }
                 }
 
+                if root.layout-kind == 1 : LivePreview {
+                    vertical-stretch: 1;
+                    phonetic-mode: true;
+                    raw-buffer: root.phonetic-raw-buffer;
+                    preview-text <=> root.preview-text;
+                    last-codepoint: root.last-codepoint;
+                    link-armed: root.link-armed;
+                    active-rules-label: root.active-rules-label;
+                    preview-key-pressed(k, s, a) => { root.preview-key-pressed(k, s, a); }
+                    preview-edited(txt) => { root.preview-edited(txt); }
+                    clear-preview => { root.clear-preview(); }
+                    copy-preview => { root.copy-preview(); }
+                }
             }
 
             VerticalLayout {
-                width: 360px;
+                width: root.layout-kind == 1 ? 460px : 360px;
                 spacing: 10px;
 
                 sidebar-wide := EditorSidebar {
+                    visible: root.layout-kind == 0;
+                    max-height: root.layout-kind == 0 ? 9999px : 0px;
                     width: 360px;
                     read-only: !root.editor-mode;
                     selected-key-code: root.selected-key-code;
@@ -315,8 +374,10 @@ export component MainWindow inherits Window {
                     insert-helper-char(ch) => { root.insert-helper-char(ch); }
                 }
 
-                LivePreview {
+                if root.layout-kind == 0 : LivePreview {
                     vertical-stretch: 1;
+                    phonetic-mode: false;
+                    raw-buffer: "";
                     preview-text <=> root.preview-text;
                     last-codepoint: root.last-codepoint;
                     link-armed: root.link-armed;
@@ -325,6 +386,38 @@ export component MainWindow inherits Window {
                     preview-edited(txt) => { root.preview-edited(txt); }
                     clear-preview => { root.clear-preview(); }
                     copy-preview => { root.copy-preview(); }
+                }
+
+                if root.layout-kind == 1 : PhoneticPanel {
+                    vertical-stretch: 1;
+                    read-only: !root.editor-mode;
+                    single-pass <=> root.phonetic-single-pass;
+                    macro-translate <=> root.phonetic-macro-translate;
+                    ignore-chars <=> root.phonetic-ignore-chars;
+                    non-joiner-chars <=> root.phonetic-non-joiner-chars;
+                    blocked-keys <=> root.phonetic-blocked-keys;
+                    dictionary-id <=> root.phonetic-dictionary-id;
+                    reverse-map-id <=> root.phonetic-reverse-map-id;
+                    rules: root.phonetic-rules;
+                    meta-name <=> root.meta-name;
+                    meta-version <=> root.meta-version;
+                    meta-developer <=> root.meta-developer;
+                    meta-comment <=> root.meta-comment;
+                    validation-summary: root.validation-summary;
+                    tester-input <=> root.phonetic-tester-input;
+                    tester-output: root.phonetic-tester-output;
+                    tester-trace: root.phonetic-tester-trace;
+                    add-rule => { root.add-phonetic-rule(); }
+                    update-rule(i, p, r, c, e) => { root.update-phonetic-rule(i, p, r, c, e); }
+                    delete-rule(i) => { root.delete-phonetic-rule(i); }
+                    move-rule(i, d) => { root.move-phonetic-rule(i, d); }
+                    settings-changed => { root.update-phonetic-settings(); }
+                    sort-by-pattern-length(desc) => { root.sort-phonetic-by-pattern-length(desc); }
+                    sort-by-replacement-length(desc) => { root.sort-phonetic-by-replacement-length(desc); }
+                    sort-chains => { root.sort-phonetic-chains(); }
+                    swap-keys-values => { root.swap-phonetic-keys-values(); }
+                    run-tester(val) => { root.run-phonetic-tester(val); }
+                    update-metadata => { root.update-metadata(); }
                 }
             }
         }
@@ -339,6 +432,7 @@ export component MainWindow inherits Window {
                 KeyboardGrid {
                     active-layer: root.active-layer;
                     mapped-key-count: root.mapped-key-count;
+                    phonetic-mode: root.layout-kind == 1;
                     row0: root.row0;
                     row1: root.row1;
                     row2: root.row2;
@@ -349,8 +443,10 @@ export component MainWindow inherits Window {
                 }
 
                 sidebar-narrow := EditorSidebar {
+                    visible: root.layout-kind == 0;
+                    max-height: root.layout-kind == 0 ? 9999px : 0px;
                     read-only: !root.editor-mode;
-                    min-height: 260px;
+                    min-height: root.layout-kind == 0 ? 260px : 0px;
                     selected-key-code: root.selected-key-code;
                     selected-key-label: root.selected-key-label;
                     focused-layer-index <=> root.focused-layer-index;
@@ -362,7 +458,7 @@ export component MainWindow inherits Window {
                     insert-helper-char(ch) => { root.insert-helper-char(ch); }
                 }
 
-                if !root.editor-mode : Rectangle {
+                if root.layout-kind == 0 && !root.editor-mode : Rectangle {
                     background: AppTheme.bg-card;
                     border-radius: 8px;
                     border-width: 1px;
@@ -382,7 +478,7 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                if root.editor-mode : AdvancedPanel {
+                if root.layout-kind == 0 && root.editor-mode : AdvancedPanel {
                     active-tab <=> root.active-advanced-tab;
                     sequences: root.sequences;
                     sequence-search-query <=> root.sequence-search-query;
@@ -424,7 +520,41 @@ export component MainWindow inherits Window {
                     update-metadata => { root.update-metadata(); }
                 }
 
+                if root.layout-kind == 1 : PhoneticPanel {
+                    min-height: 420px;
+                    read-only: !root.editor-mode;
+                    single-pass <=> root.phonetic-single-pass;
+                    macro-translate <=> root.phonetic-macro-translate;
+                    ignore-chars <=> root.phonetic-ignore-chars;
+                    non-joiner-chars <=> root.phonetic-non-joiner-chars;
+                    blocked-keys <=> root.phonetic-blocked-keys;
+                    dictionary-id <=> root.phonetic-dictionary-id;
+                    reverse-map-id <=> root.phonetic-reverse-map-id;
+                    rules: root.phonetic-rules;
+                    meta-name <=> root.meta-name;
+                    meta-version <=> root.meta-version;
+                    meta-developer <=> root.meta-developer;
+                    meta-comment <=> root.meta-comment;
+                    validation-summary: root.validation-summary;
+                    tester-input <=> root.phonetic-tester-input;
+                    tester-output: root.phonetic-tester-output;
+                    tester-trace: root.phonetic-tester-trace;
+                    add-rule => { root.add-phonetic-rule(); }
+                    update-rule(i, p, r, c, e) => { root.update-phonetic-rule(i, p, r, c, e); }
+                    delete-rule(i) => { root.delete-phonetic-rule(i); }
+                    move-rule(i, d) => { root.move-phonetic-rule(i, d); }
+                    settings-changed => { root.update-phonetic-settings(); }
+                    sort-by-pattern-length(desc) => { root.sort-phonetic-by-pattern-length(desc); }
+                    sort-by-replacement-length(desc) => { root.sort-phonetic-by-replacement-length(desc); }
+                    sort-chains => { root.sort-phonetic-chains(); }
+                    swap-keys-values => { root.swap-phonetic-keys-values(); }
+                    run-tester(val) => { root.run-phonetic-tester(val); }
+                    update-metadata => { root.update-metadata(); }
+                }
+
                 LivePreview {
+                    phonetic-mode: root.layout-kind == 1;
+                    raw-buffer: root.phonetic-raw-buffer;
                     preview-text <=> root.preview-text;
                     last-codepoint: root.last-codepoint;
                     link-armed: root.link-armed;

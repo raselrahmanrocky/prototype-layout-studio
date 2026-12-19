@@ -4,6 +4,7 @@ import { AppTheme } from "theme.slint";
 export component KeyboardGrid inherits Rectangle {
     in property <int> active-layer: 0;
     in property <int> mapped-key-count: 0;
+    in property <bool> phonetic-mode: false;
     in property <[KeycapData]> row0;
     in property <[KeycapData]> row1;
     in property <[KeycapData]> row2;
@@ -69,33 +70,40 @@ export component KeyboardGrid inherits Rectangle {
 
             HorizontalLayout {
                 spacing: 6px;
-                Text {
+                if root.phonetic-mode : Text {
+                    text: "Raw keyboard · Phonetic mode uses ordered rules instead of fixed key layers";
+                    font-size: 12px;
+                    font-weight: 500;
+                    color: AppTheme.text-secondary;
+                    vertical-alignment: center;
+                }
+                if !root.phonetic-mode : Text {
                     text: root.mapped-key-count + " mapped keys";
                     font-size: 12px;
                     font-weight: 500;
                     color: AppTheme.text-primary;
                     vertical-alignment: center;
                 }
-                Text {
+                if !root.phonetic-mode : Text {
                     text: "·";
                     font-size: 12px;
                     color: AppTheme.text-secondary;
                     vertical-alignment: center;
                 }
-                Text {
+                if !root.phonetic-mode : Text {
                     text: root.active-position-label;
                     font-size: 12px;
                     font-weight: 600;
                     color: root.mode-fg;
                     vertical-alignment: center;
                 }
-                Text {
+                if !root.phonetic-mode : Text {
                     text: "·";
                     font-size: 12px;
                     color: AppTheme.text-secondary;
                     vertical-alignment: center;
                 }
-                Text {
+                if !root.phonetic-mode : Text {
                     text: root.secondary-hint-label;
                     font-size: 12px;
                     color: AppTheme.text-secondary;
@@ -103,7 +111,7 @@ export component KeyboardGrid inherits Rectangle {
                 }
             }
 
-            TouchArea {
+            if !root.phonetic-mode : TouchArea {
                 height: 24px;
                 width: mode-badge.preferred-width;
                 mouse-cursor: pointer;

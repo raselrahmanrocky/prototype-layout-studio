@@ -9,6 +9,7 @@ interface KeyboardGridProps {
   selectedKey: string | null;
   pressedKeys: Set<string>;
   preventFocusSteal?: boolean;
+  phoneticMode?: boolean;
   onKeyClick: (code: string) => void;
   onCycleLayer?: () => void;
 }
@@ -63,18 +64,21 @@ export const KeyboardGrid: React.FC<KeyboardGridProps> = ({
   selectedKey,
   pressedKeys,
   preventFocusSteal = false,
+  phoneticMode = false,
   onKeyClick,
   onCycleLayer,
 }) => {
-  const isAltGrActive = activeLayer === 'altgr' || activeLayer === 'shift_altgr';
-  const isShiftActive = activeLayer === 'shift' || activeLayer === 'shift_altgr';
+  const isAltGrActive = !phoneticMode && (activeLayer === 'altgr' || activeLayer === 'shift_altgr');
+  const isShiftActive = !phoneticMode && (activeLayer === 'shift' || activeLayer === 'shift_altgr');
   const modeMeta = LAYER_MODE_META[activeLayer];
 
   let mappedCount = 0;
-  for (const row of ALL_ROWS) {
-    for (const keyDef of row) {
-      if (!keyDef.isModifier && (doc.keymap[keyDef.code]?.[activeLayer] ?? '').length > 0) {
-        mappedCount++;
+  if (!phoneticMode) {
+    for (const row of ALL_ROWS) {
+      for (const keyDef of row) {
+        if (!keyDef.isModifier && (doc.keymap[keyDef.code]?.[activeLayer] ?? '').length > 0) {
+          mappedCount++;
+        }
       }
     }
   }
@@ -82,27 +86,37 @@ export const KeyboardGrid: React.FC<KeyboardGridProps> = ({
   return (
     <div className="w-full rounded-xl border border-slate-200 bg-white p-2.5 shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-0.5">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-neutral-400">
-          <span className="tabular-nums font-medium text-slate-700 dark:text-neutral-300">
-            {mappedCount} mapped keys
-          </span>
-          <span aria-hidden="true">·</span>
-          <span className={`font-semibold ${modeMeta.activeTextClass}`}>
-            {modeMeta.activePositionLabel}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>{modeMeta.secondaryHint}</span>
-        </div>
+        {phoneticMode ? (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-neutral-400">
+            <span className="font-medium text-slate-700 dark:text-neutral-300">Raw keyboard</span>
+            <span aria-hidden="true">·</span>
+            <span>Phonetic mode translates typed Latin words using ordered rules</span>
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-neutral-400">
+              <span className="tabular-nums font-medium text-slate-700 dark:text-neutral-300">
+                {mappedCount} mapped keys
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className={`font-semibold ${modeMeta.activeTextClass}`}>
+                {modeMeta.activePositionLabel}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>{modeMeta.secondaryHint}</span>
+            </div>
 
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={onCycleLayer}
-          title="Click to cycle keyboard mode (Normal / Shift / AltGr / Shift+AltGr)"
-          className={`inline-flex cursor-pointer items-center rounded-full border px-3 py-0.5 text-xs font-semibold tracking-tight whitespace-nowrap shrink-0 select-none transition-colors duration-150 hover:brightness-95 dark:hover:brightness-110 ${modeMeta.badgeClass}`}
-        >
-          {modeMeta.label}
-        </button>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={onCycleLayer}
+              title="Click to cycle keyboard mode (Normal / Shift / AltGr / Shift+AltGr)"
+              className={`inline-flex cursor-pointer items-center rounded-full border px-3 py-0.5 text-xs font-semibold tracking-tight whitespace-nowrap shrink-0 select-none transition-colors duration-150 hover:brightness-95 dark:hover:brightness-110 ${modeMeta.badgeClass}`}
+            >
+              {modeMeta.label}
+            </button>
+          </>
+        )}
       </div>
 
       <div className="w-full overflow-x-auto rounded-[6px] border border-[#dcdcdc] bg-[#eeeeee] p-1.5 dark:border-neutral-800 dark:bg-neutral-950">
@@ -113,11 +127,11 @@ export const KeyboardGrid: React.FC<KeyboardGridProps> = ({
                 <Keycap
                   key={keyDef.code}
                   keyDef={keyDef}
-                  mapping={doc.keymap[keyDef.code]}
-                  activeLayer={activeLayer}
-                  isSelected={selectedKey === keyDef.code}
+                  mapping={phoneticMode ? undefined : doc.keymap[keyDef.code]}
+                  activeLayer={phoneticMode ? 'normal' : activeLayer}
+                  isSelected={!phoneticMode && selectedKey === keyDef.code}
                   isPressed={pressedKeys.has(keyDef.code)}
-                  isLinkKey={doc.behaviors.link_key === keyDef.code}
+                  isLinkKey={!phoneticMode && doc.behaviors.link_key === keyDef.code}
                   isAltGrActive={isAltGrActive}
                   isShiftActive={isShiftActive}
                   preventFocusSteal={preventFocusSteal}
@@ -131,3 +145,4 @@ export const KeyboardGrid: React.FC<KeyboardGridProps> = ({
     </div>
   );
 };
+

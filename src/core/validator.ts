@@ -1,3 +1,4 @@
+import { hasBackslashGroupRef, patternCompileError } from './phonetic';
 import type { LayoutDocument } from './schema';
 
 export interface ValidationIssue {
@@ -9,11 +10,11 @@ export interface ValidationIssue {
 export function validateDocument(doc: LayoutDocument): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
 
-  if (doc.schema_version !== 1) {
+  if (doc.schema_version !== 1 && doc.schema_version !== 2) {
     issues.push({
       severity: 'error',
       field: 'schema_version',
-      message: `Unsupported schema_version: ${doc.schema_version} (expected 1)`,
+      message: `Unsupported schema_version: ${doc.schema_version} (expected 1 or 2)`,
     });
   }
 
@@ -23,6 +24,80 @@ export function validateDocument(doc: LayoutDocument): ValidationIssue[] {
       field: 'meta.name',
       message: 'Layout Name is required before saving.',
     });
+  }
+
+  if (doc.engine === 'phonetic') {
+    if (doc.phonetic.rules.length === 0) {
+      issues.push({
+        severity: 'warning',
+        field: 'phonetic.rules',
+        message: 'Phonetic layout has no rules defined yet.',
+      });
+    }
+
+    const seenPatterns = new Map<string, number>();
+    doc.phonetic.rules.forEach((rule, idx) => {
+      if (!rule.enabled) return;
+      if (!rule.pattern) {
+        issues.push({
+          severity: 'warning',
+          field: `phonetic.rules[${idx}].pattern`,
+          message: `Rule #${idx + 1} has an empty pattern (matches everywhere).`,
+        });
+      } else {
+        const compileErr = patternCompileError(rule.pattern);
+        if (compileErr) {
+          const note = doc.phonetic.single_pass
+            ? 'escaped as a literal in single-pass mode'
+            : 'using literal fallback';
+          issues.push({
+            severity: 'warning',
+            field: `phonetic.rules[${idx}].pattern`,
+            message: `Rule #${idx + 1} invalid regex (${compileErr}); ${note}.`,
+          });
+        }
+        const prev = seenPatterns.get(rule.pattern);
+        if (prev !== undefined) {
+          issues.push({
+            severity: 'warning',
+            field: `phonetic.rules[${idx}].pattern`,
+            message: `Rule #${idx + 1} duplicates pattern "${rule.pattern}" from rule #${prev + 1} (first rule wins).`,
+          });
+        } else {
+          seenPatterns.set(rule.pattern, idx);
+        }
+      }
+
+      if (hasBackslashGroupRef(rule.replacement)) {
+        issues.push({
+          severity: 'warning',
+          field: `phonetic.rules[${idx}].replacement`,
+          message: `Rule #${idx + 1} replacement uses \\1 syntax; use $1 (or \${1}) instead.`,
+        });
+      }
+    });
+
+    doc.phonetic.ignore_chars.forEach((entry, idx) => {
+      if (Array.from(entry).length !== 1) {
+        issues.push({
+          severity: 'error',
+          field: `phonetic.ignore_chars[${idx}]`,
+          message: `Ignore character entry #${idx + 1} ("${entry}") must be exactly one character.`,
+        });
+      }
+    });
+
+    doc.phonetic.non_joiner_chars.forEach((entry, idx) => {
+      if (Array.from(entry).length !== 1) {
+        issues.push({
+          severity: 'error',
+          field: `phonetic.non_joiner_chars[${idx}]`,
+          message: `Non-joiner character entry #${idx + 1} ("${entry}") must be exactly one character.`,
+        });
+      }
+    });
+
+    return issues;
   }
 
   const seenSequences = new Map<string, number>();
@@ -75,3 +150,4 @@ export function validateDocument(doc: LayoutDocument): ValidationIssue[] {
 export function hasBlockingErrors(doc: LayoutDocument): boolean {
   return validateDocument(doc).some((i) => i.severity === 'error');
 }
+

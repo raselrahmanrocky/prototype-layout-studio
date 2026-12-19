@@ -9,6 +9,8 @@ interface LivePreviewProps {
   textareaRef?: React.RefObject<HTMLTextAreaElement | null>;
   lastCodepoint?: string;
   linkArmed?: boolean;
+  phoneticMode?: boolean;
+  rawBuffer?: string;
   isFocused: boolean;
   onFocusChange: (focused: boolean) => void;
   onSimulatorKey: (
@@ -18,6 +20,7 @@ interface LivePreviewProps {
     selStart: number,
     selEnd: number
   ) => void;
+  onPhoneticKey?: (text: string) => void;
   onDirectTextChange: (newText: string, selStart: number) => void;
   onClear: () => void;
 }
@@ -45,25 +48,31 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
   text,
   cursorTarget,
   textareaRef: externalRef,
+  lastCodepoint = '',
+  phoneticMode = false,
+  rawBuffer = '',
   isFocused,
   onFocusChange,
   onSimulatorKey,
+  onPhoneticKey,
   onDirectTextChange,
   onClear,
 }) => {
   const [copied, setCopied] = useState(false);
   const [isOpen, setIsOpen] = useState(true);
   const internalRef = useRef<HTMLTextAreaElement>(null);
+  const phoneticSurfaceRef = useRef<HTMLDivElement>(null);
   const textareaRef = externalRef ?? internalRef;
 
   useLayoutEffect(() => {
+    if (phoneticMode) return;
     const el = textareaRef.current;
     if (!el || !cursorTarget) return;
     if (document.activeElement === el) {
       const clamped = Math.max(0, Math.min(cursorTarget.pos, el.value.length));
       el.setSelectionRange(clamped, clamped);
     }
-  }, [cursorTarget, text, textareaRef]);
+  }, [cursorTarget, phoneticMode, text, textareaRef]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const altgr = e.getModifierState('AltGraph') || (e.altKey && e.ctrlKey);
@@ -102,6 +111,36 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
       e.preventDefault();
       e.stopPropagation();
       onSimulatorKey(e.code, e.shiftKey, altgr, selStart, selEnd);
+    }
+  };
+
+  const handlePhoneticKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) return;
+    if (NATIVE_PASSTHROUGH_KEYS.has(e.key)) return;
+    if (!onPhoneticKey) return;
+
+    if (e.key === 'Backspace') {
+      e.preventDefault();
+      e.stopPropagation();
+      onPhoneticKey('Backspace');
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      onPhoneticKey('Enter');
+      return;
+    }
+    if (e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      onPhoneticKey(' ');
+      return;
+    }
+    if (e.key.length === 1) {
+      e.preventDefault();
+      e.stopPropagation();
+      onPhoneticKey(e.key);
     }
   };
 
@@ -154,7 +193,11 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
             onClick={() => {
               onClear();
               if (isOpen) {
-                textareaRef.current?.focus();
+                if (phoneticMode) {
+                  phoneticSurfaceRef.current?.focus();
+                } else {
+                  textareaRef.current?.focus();
+                }
               }
             }}
             className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
@@ -165,7 +208,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
         </div>
       </div>
 
-      {isOpen && (
+      {isOpen && !phoneticMode && (
         <textarea
           ref={textareaRef}
           rows={4}
@@ -186,6 +229,38 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
           }`}
         />
       )}
+
+      {isOpen && phoneticMode && (
+        <div className="space-y-1.5">
+          <div
+            ref={phoneticSurfaceRef}
+            role="textbox"
+            tabIndex={0}
+            aria-label="Phonetic Live Preview Typing Surface"
+            onFocus={() => onFocusChange(true)}
+            onBlur={() => onFocusChange(false)}
+            onKeyDown={handlePhoneticKeyDown}
+            onClick={() => phoneticSurfaceRef.current?.focus()}
+            className={`font-bengali min-h-[108px] w-full cursor-text whitespace-pre-wrap break-words rounded-lg border px-3 py-2 text-lg leading-relaxed outline-none transition-colors ${
+              isFocused
+                ? 'border-sky-600 bg-white ring-2 ring-sky-600/20 dark:border-sky-400 dark:bg-neutral-950 dark:ring-sky-400/20'
+                : 'border-slate-300 bg-slate-50 dark:border-neutral-700 dark:bg-neutral-950'
+            } ${
+              text
+                ? 'text-slate-900 dark:text-neutral-100'
+                : 'font-sans text-xs text-slate-500 dark:text-neutral-400'
+            }`}
+          >
+            {text ||
+              'Click here and type Latin keys (e.g. amar, pri, a.b, ~test) to test phonetic rules in real time...'}
+          </div>
+          <div className="font-mono-tabular flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-neutral-400">
+            <span>Buffer: {rawBuffer || '—'}</span>
+            {lastCodepoint && <span>{lastCodepoint}</span>}
+          </div>
+        </div>
+      )}
     </section>
   );
 };
+

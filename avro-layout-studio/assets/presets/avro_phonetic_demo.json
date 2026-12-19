@@ -1,0 +1,70 @@
+{
+  "schema_version": 2,
+  "engine": "phonetic",
+  "meta": {
+    "id": "avro-phonetic-demo",
+    "name": "Avro Phonetic Demo",
+    "version": "1.0.0",
+    "developer": "Avro Layout Studio",
+    "comment": "Starter phonetic ruleset demonstrating digraphs, conjuncts with $1, lookbehind punctuation, ignore placeholder, and a chained pair."
+  },
+  "behaviors": {
+    "link_key": "KeyG",
+    "pre_base_vowel_reordering": true,
+    "compound_vowels": true,
+    "vowel_composition": true,
+    "reph_rule": true,
+    "chandrabindu_fix": true
+  },
+  "trigger_keys": {
+    "e_kaar": "",
+    "i_kaar": "",
+    "oi_kaar": "",
+    "aa_kaar": "",
+    "au_kaar": "",
+    "reph": "",
+    "hasanta": ""
+  },
+  "keymap": {},
+  "sequences": [],
+  "phonetic": {
+    "single_pass": false,
+    "macro_translate": false,
+    "ignore_chars": ["⠀"],
+    "non_joiner_chars": [],
+    "blocked_keys": [],
+    "dictionary_id": "",
+    "reverse_map_id": "",
+    "rules": [
+      { "pattern": "sh", "replacement": "শ", "comment": "digraph", "enabled": true },
+      { "pattern": "kh", "replacement": "খ", "comment": "digraph", "enabled": true },
+      { "pattern": "gh", "replacement": "ঘ", "comment": "digraph", "enabled": true },
+      { "pattern": "th", "replacement": "থ", "comment": "digraph", "enabled": true },
+      { "pattern": "dh", "replacement": "ধ", "comment": "digraph", "enabled": true },
+      { "pattern": "ph", "replacement": "ফ", "comment": "digraph", "enabled": true },
+      { "pattern": "bh", "replacement": "ভ", "comment": "digraph", "enabled": true },
+      { "pattern": "ng", "replacement": "ং", "comment": "anusvara", "enabled": true },
+      { "pattern": "aa", "replacement": "আ", "comment": "independent aa", "enabled": true },
+      { "pattern": "^a", "replacement": "আ", "comment": "word-initial a", "enabled": true },
+      { "pattern": "z", "replacement": "j", "comment": "chained demo (feeds j -> জ)", "enabled": true },
+      { "pattern": "k", "replacement": "ক", "comment": "", "enabled": true },
+      { "pattern": "g", "replacement": "গ", "comment": "", "enabled": true },
+      { "pattern": "j", "replacement": "জ", "comment": "chained target", "enabled": true },
+      { "pattern": "t", "replacement": "ত", "comment": "", "enabled": true },
+      { "pattern": "d", "replacement": "দ", "comment": "", "enabled": true },
+      { "pattern": "n", "replacement": "ন", "comment": "", "enabled": true },
+      { "pattern": "p", "replacement": "প", "comment": "", "enabled": true },
+      { "pattern": "b", "replacement": "ব", "comment": "", "enabled": true },
+      { "pattern": "m", "replacement": "ম", "comment": "", "enabled": true },
+      { "pattern": "l", "replacement": "ল", "comment": "", "enabled": true },
+      { "pattern": "s", "replacement": "স", "comment": "", "enabled": true },
+      { "pattern": "([ক-হ])r", "replacement": "$1্র", "comment": "ra-phala conjunct with $1", "enabled": true },
+      { "pattern": "r", "replacement": "র", "comment": "standalone ra", "enabled": true },
+      { "pattern": "a", "replacement": "া", "comment": "aa-kar", "enabled": true },
+      { "pattern": "i", "replacement": "ি", "comment": "i-kar", "enabled": true },
+      { "pattern": "o", "replacement": "ো", "comment": "o-kar", "enabled": true },
+      { "pattern": "(?<!\\d)\\.(?!\\d)", "replacement": "।", "comment": "dari outside decimals", "enabled": true },
+      { "pattern": "~", "replacement": "⠀", "comment": "ignore placeholder (U+2800)", "enabled": true }
+    ]
+  }
+}
