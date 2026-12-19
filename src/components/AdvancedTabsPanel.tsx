@@ -270,7 +270,7 @@ export const AdvancedTabsPanel: React.FC<AdvancedTabsPanelProps> = ({
   onUpdateTriggers,
   onUpdateMeta,
 }) => {
-  const [activeTab, setActiveTab] = useState<AdvancedTab | null>(null);
+  const [activeTab, setActiveTab] = useState<AdvancedTab | null>('sequences');
   const [sequenceQuery, setSequenceQuery] = useState('');
   const [listVersion, setListVersion] = useState(0);
   const [showTraditionalRules, setShowTraditionalRules] = useState(false);
@@ -414,19 +414,15 @@ export const AdvancedTabsPanel: React.FC<AdvancedTabsPanelProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab((prev) => (prev ? null : 'sequences'))}
+            aria-expanded={activeTab !== null}
             aria-label={activeTab ? 'Collapse panel' : 'Expand panel'}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap shrink-0 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-white"
+            title={activeTab ? 'Hide' : 'Show'}
+            className="inline-flex h-7 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 shrink-0 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-white"
           >
             {activeTab ? (
-              <>
-                <span>Hide</span>
-                <ChevronUp className="h-3.5 w-3.5" />
-              </>
+              <ChevronUp className="h-3.5 w-3.5" />
             ) : (
-              <>
-                <span>Edit</span>
-                <ChevronDown className="h-3.5 w-3.5" />
-              </>
+              <ChevronDown className="h-3.5 w-3.5" />
             )}
           </button>
         </div>

@@ -37,6 +37,7 @@ export component EditorSidebar inherits Rectangle {
     in property <string> selected-key-code: "";
     in property <string> selected-key-label: "";
     in-out property <int> focused-layer-index: 0;
+    in-out property <bool> show-helpers: true;
 
     in-out property <string> layer-normal: "";
     in-out property <string> layer-shift: "";
@@ -217,13 +218,41 @@ export component EditorSidebar inherits Rectangle {
 
                 VerticalLayout {
                     spacing: 8px;
-                    Text {
-                        text: "Bengali Helpers";
-                        font-size: 12px;
-                        font-weight: 600;
-                        color: AppTheme.text-primary;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Text {
+                            text: "Bengali Helpers";
+                            font-size: 12px;
+                            font-weight: 600;
+                            color: AppTheme.text-primary;
+                            vertical-alignment: center;
+                        }
+                        Rectangle {
+                            width: 26px;
+                            height: 22px;
+                            border-radius: 5px;
+                            border-width: 1px;
+                            border-color: AppTheme.border-subtle;
+                            background: helper-toggle-touch.has-hover ? AppTheme.bg-hover : AppTheme.bg-card;
+
+                            helper-toggle-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.show-helpers = !root.show-helpers; }
+                            }
+
+                            Path {
+                                x: 7px;
+                                y: 6px;
+                                width: 12px;
+                                height: 10px;
+                                commands: root.show-helpers ? "M 1 7 L 6 2 L 11 7" : "M 1 3 L 6 8 L 11 3";
+                                stroke: AppTheme.text-secondary;
+                                stroke-width: 1.6px;
+                            }
+                        }
                     }
-                    VerticalLayout {
+                    if root.show-helpers : VerticalLayout {
                         spacing: 5px;
                         HorizontalLayout {
                             spacing: 5px;

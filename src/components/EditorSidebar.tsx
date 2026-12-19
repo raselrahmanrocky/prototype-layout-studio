@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { findPhysicalKey } from '../core/keys';
 import { KEY_LAYERS, type KeyLayer, type LayoutDocument } from '../core/schema';
 
@@ -46,6 +46,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
   onUpdateKeyLayer,
 }) => {
   const [activeInputLayer, setActiveInputLayer] = useState<KeyLayer | null>(null);
+  const [showHelpers, setShowHelpers] = useState(true);
 
   const inputsContainerRef = useRef<HTMLDivElement>(null);
   const helpersContainerRef = useRef<HTMLDivElement>(null);
@@ -184,30 +185,50 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
             ref={helpersContainerRef}
             className="space-y-2 border-t border-slate-200 pt-3 dark:border-neutral-800"
           >
-            <div className="flex items-center justify-between text-xs text-slate-600 dark:text-neutral-400">
-              <span className="font-semibold text-slate-800 dark:text-neutral-200">
-                Bengali Helpers
-              </span>
-              <span>
-                Target: {KEY_LAYERS.find((l) => l.id === (activeInputLayer ?? focusedLayer))?.label}
-              </span>
-            </div>
-            <div className="grid grid-cols-5 gap-1.5">
-              {BENGALI_HELPERS.map((h) => (
+            <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-neutral-400">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-slate-800 dark:text-neutral-200">
+                  Bengali Helpers
+                </span>
                 <button
-                  key={h.title}
                   type="button"
-                  title={h.title}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => insertHelper(h.value)}
-                  className={`flex h-10 items-center justify-center rounded-md border border-slate-200 bg-slate-50 font-semibold text-slate-800 hover:border-sky-500 hover:bg-sky-50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:border-sky-400 dark:hover:bg-neutral-700 ${
-                    h.isTag ? 'font-sans text-[11px] tracking-tight' : 'font-bengali text-xl leading-none'
-                  }`}
+                  onClick={() => setShowHelpers((prev) => !prev)}
+                  aria-expanded={showHelpers}
+                  aria-label={showHelpers ? 'Hide Bengali Helpers' : 'Show Bengali Helpers'}
+                  title={showHelpers ? 'Hide Bengali Helpers' : 'Show Bengali Helpers'}
+                  className="inline-flex h-6 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
                 >
-                  {h.label}
+                  {showHelpers ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
                 </button>
-              ))}
+              </div>
+              {showHelpers && (
+                <span className="truncate">
+                  Target: {KEY_LAYERS.find((l) => l.id === (activeInputLayer ?? focusedLayer))?.label}
+                </span>
+              )}
             </div>
+            {showHelpers && (
+              <div className="grid grid-cols-5 gap-1.5">
+                {BENGALI_HELPERS.map((h) => (
+                  <button
+                    key={h.title}
+                    type="button"
+                    title={h.title}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => insertHelper(h.value)}
+                    className={`flex h-10 items-center justify-center rounded-md border border-slate-200 bg-slate-50 font-semibold text-slate-800 hover:border-sky-500 hover:bg-sky-50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:border-sky-400 dark:hover:bg-neutral-700 ${
+                      h.isTag ? 'font-sans text-[11px] tracking-tight' : 'font-bengali text-xl leading-none'
+                    }`}
+                  >
+                    {h.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -6,6 +6,8 @@ export component LivePreview inherits Rectangle {
     in property <string> last-codepoint: "";
     in property <bool> link-armed: false;
     in property <string> active-rules-label: "";
+    in-out property <bool> is-open: true;
+    private property <bool> editor-focused: false;
 
     callback preview-key-pressed(string, bool, bool);
     callback preview-edited(string);
@@ -15,22 +17,55 @@ export component LivePreview inherits Rectangle {
     background: AppTheme.bg-card;
     border-radius: 10px;
     border-width: 1px;
-    border-color: preview-edit.has-focus ? AppTheme.accent : AppTheme.border-subtle;
-    min-height: 132px;
+    border-color: root.is-open && root.editor-focused ? AppTheme.accent : AppTheme.border-subtle;
+    min-height: root.is-open ? 132px : 0px;
+    vertical-stretch: root.is-open ? 1 : 0;
 
     VerticalLayout {
         padding: 12px;
-        spacing: 8px;
+        spacing: root.is-open ? 8px : 0px;
 
         HorizontalLayout {
             spacing: 8px;
-            Text {
-                text: "Live Preview";
-                font-size: 13px;
-                font-weight: 600;
-                color: AppTheme.text-primary;
+            HorizontalLayout {
+                spacing: 8px;
                 horizontal-stretch: 1;
-                vertical-alignment: center;
+                alignment: start;
+                Text {
+                    text: "Live Preview";
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: AppTheme.text-primary;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    width: 26px;
+                    height: 22px;
+                    border-radius: 5px;
+                    border-width: 1px;
+                    border-color: AppTheme.border-subtle;
+                    background: preview-toggle-touch.has-hover ? AppTheme.bg-hover : AppTheme.bg-card;
+
+                    preview-toggle-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.is-open = !root.is-open;
+                            if (!root.is-open) {
+                                root.editor-focused = false;
+                            }
+                        }
+                    }
+
+                    Path {
+                        x: 7px;
+                        y: 6px;
+                        width: 12px;
+                        height: 10px;
+                        commands: root.is-open ? "M 1 7 L 6 2 L 11 7" : "M 1 3 L 6 8 L 11 3";
+                        stroke: AppTheme.text-secondary;
+                        stroke-width: 1.6px;
+                    }
+                }
             }
             Button {
                 text: "Copy";
@@ -47,11 +82,14 @@ export component LivePreview inherits Rectangle {
         }
 
         Rectangle {
-            vertical-stretch: 1;
-            min-height: 76px;
+            visible: root.is-open;
+            clip: true;
+            vertical-stretch: root.is-open ? 1 : 0;
+            min-height: root.is-open ? 76px : 0px;
+            max-height: root.is-open ? 9999px : 0px;
             border-radius: 6px;
-            border-width: 1px;
-            border-color: preview-edit.has-focus ? AppTheme.accent : AppTheme.border-control;
+            border-width: root.is-open ? 1px : 0px;
+            border-color: root.editor-focused ? AppTheme.accent : AppTheme.border-control;
             background: AppTheme.bg-subtle;
 
             preview-edit := TextEdit {
@@ -64,6 +102,9 @@ export component LivePreview inherits Rectangle {
                 wrap: word-wrap;
                 edited(txt) => {
                     root.preview-edited(txt);
+                }
+                changed has-focus => {
+                    root.editor-focused = self.has-focus;
                 }
             }
 
